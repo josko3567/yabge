@@ -1,0 +1,1 @@
+Make a _error_codes, generator. -> clap for example.
