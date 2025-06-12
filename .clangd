@@ -1,0 +1,13 @@
+If:
+  PathMatch: .*\.c
+
+CompileFlags:
+  Add: ["-std=c2x", "-xc"]
+
+---
+
+If:
+  PathMatch: .*\.h
+
+CompileFlags:
+  Add: ["-std=c2x", "-xc"]

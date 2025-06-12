@@ -1,0 +1,124 @@
+[common]
+output  = "../module/ya_ecgen.h" # Output file, idk if i made this an optional lmao
+                                 # update: i did but i didn't handle None so it just panics XD
+prefix  = "YA_ECGEN_"  # Prefix every "name" variable will get
+repeats = 20           # No. varadict arguments the xmva can process
+
+[[definition]] # Just a pure c definition
+key        = "emsg_print" # This key is used inside of this file by encapsulating it in a @{emsg_print}
+name       = "ERROR"      # Definition name
+parameters = ["message"]  # Macro function arguments
+expansion  = "static_assert(false, message)" # Definition body
+
+[[definition]] 
+key       = "emsg_unparity"
+name      = "ERROR_MESSAGE_UNPARITY"
+expansion = "\"@{prefix}: [Argument unparity]  Error code doesn't have its message pair.\""
+
+[[definition]] 
+key       = "emsg_no_args"
+name      = "ERROR_MESSAGE_NO_ARGS"
+expansion = "\"@{prefix}: [No members] No member was specified for this enum type.\""
+
+# Placed behind the [[definition]]
+[preamble]
+# Just shoved into the file
+raw = """
+#pragma once
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wwritable-strings" // this aint no c++
+#define __YA__STRINGIFY(x) #x
+#define __YA__TOSTRING(x) __YA__STRINGIFY(x)
+"""
+# Theres also a section named key that accepts a vector of key name pair incase
+# you want to reference something inside of the preamble or outside of the file 
+# itself.
+# Or inside of the file, kinda like how we make macros for things we tend to
+# repeat inside of the code.
+# Like here, these are all patterns i use in my generators but since preprocessing
+# is done before compiling, this is totaly legal.
+keys = [
+    # Names can also have this structure, tags can remove automatic behavior like
+    # applying the prefix with "NO_PREFIX", but here we still apply it with a 
+    # reference to @{prefix}
+    {key = "to_str",        name = {tags = ["NO_PREFIX"], string = "__YA__TOSTRING"}},
+    {key = "result",        name = {tags = ["NO_PREFIX"], string = "ya_ ## ${lowname} ## _result"}},
+    {key = "ec_enum",       name = {tags = ["NO_PREFIX"], string = "ya_ ## ${lowname} ## _error_code_value"}},
+    {key = "ec_msg_table",  name = {tags = ["NO_PREFIX"], string = "ya_ ## ${lowname} ## _error_code_message_table"}},
+    {key = "ec_name_table", name = {tags = ["NO_PREFIX"], string = "ya_ ## ${lowname} ## _error_code_name_table"}},
+    {key = "ec_exp_table",  name = {tags = ["NO_PREFIX"], string = "ya_ ## ${lowname} ## _error_code_expansion_table"}},
+    {key = "ec_exp_func",   name = {tags = ["NO_PREFIX"], string = "ya_ ## ${lowname} ## _error_code_expand"}},
+    {key = "ec_member",     name = {tags = ["NO_PREFIX"], string = "YA_ ## ${uprname} ## _ERROR_CODE_VALUE_ ## $(0)"}},
+    {key = "ec_var",        name = {tags = ["NO_PREFIX"], string = "YA_ ## ${uprname} ## _ERROR_CODE_ ## $(0)"}},
+    {key = "ec_body",       name = {tags = ["NO_PREFIX"], string = "(struct ya_result_code){ .value = @{ec_member}, .name_conversion_table = (const char**)@{ec_name_table}, .message_conversion_table = (const char**)@{ec_msg_table} } "}}
+]
+
+[core]
+xmva = "YA_ECGEN" # Name of the main xmva macro.
+args = [
+    {key = "lowname", name = "lowercase_name"}, # Named argument, used as a key but
+    {key = "uprname", name = "UPPERCASE_NAME"}, # here we use ${} to reference them
+                                                # with the key not @{}.
+                                                # Done cuz they can be only used in
+                                                # the repeat section while preamble
+                                                # and definition keys can be used 
+                                                # anywhere
+    {varadict = 2} # No. of varadict arguments, we only accept multiples of this
+                   # number varadict arguments otherwise we return use fallbacks. 
+]
+
+
+[[generator]] # Le generator, can be multiple of them.
+preamble  = "enum @{ec_enum} {" # Not repeated,
+repeat    = "@{ec_member}$[, ]" # Repeated for no. varadict arguments / 
+                                # core.args.varadict which is 2 here.
+postamble = "};" # Not repeated
+[generator.fallbacks]
+unparity = "@{emsg_print}(@{emsg_unparity});" # When we dont have a multiple of
+                                              # core.args.varadict varadict args.
+empty    = "@{emsg_print}(@{emsg_no_args});"  # When we have 0 varadict args.
+
+
+[[generator]]
+preamble  = "const char *@{ec_name_table}[] = {"
+repeat    = "[@{ec_member}] = @{to_str}( @{ec_member} )$[, ]"
+postamble = "}; "
+[generator.fallbacks]
+unparity = "@{emsg_print}(@{emsg_unparity});"
+empty    = "@{emsg_print}(@{emsg_no_args});"
+
+
+[[generator]]
+preamble  = "const char *@{ec_msg_table}[] = {"
+repeat    = "[@{ec_member}] = $(1)$[, ]"
+postamble = "}; "
+[generator.fallbacks]
+unparity = "@{emsg_print}(@{emsg_unparity});"
+empty    = "@{emsg_print}(@{emsg_no_args});"
+
+
+[[generator]]
+preamble  = "/* NOLINT */struct ya_result_code @{ec_exp_func}(enum @{ec_enum} value){ constexpr struct ya_result_code table[] = { "
+repeat    = "[@{ec_member}] = @{ec_body}$[, ]"
+postamble = " }; assert((size_t)value >= 0 && (size_t)value < sizeof(table) / sizeof(struct ya_result_code)); return table[value]; } "
+[generator.fallbacks]
+unparity = "@{emsg_print}(@{emsg_unparity});"
+empty    = "@{emsg_print}(@{emsg_no_args});"
+
+
+[[generator]]
+preamble  = "typedef ya_result @{result}; "
+repeat    = "" # this can also be empty gotta make it a optional tho so that this looks more natural.
+postamble = ""
+[generator.fallbacks]
+unparity = "@{emsg_print}(@{emsg_unparity});"
+empty    = "@{emsg_print}(@{emsg_no_args});"
+
+
+[[generator]]
+preamble  = ""
+repeat    = "constexpr struct ya_result_code @{ec_var} = @{ec_body}; "
+postamble = ""
+[generator.fallbacks]
+unparity = "@{emsg_print}(@{emsg_unparity});"
+empty    = "@{emsg_print}(@{emsg_no_args});"

@@ -1,5 +1,6 @@
 {
     "files.associations": {
-        "yabge.h": "c"
+        "yabge.h": "c",
+        "ya_ecgen.h": "c"
     }
 }
