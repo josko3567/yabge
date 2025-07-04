@@ -1,0 +1,36 @@
+[common]
+output  = "../module/ya_array_init.h" 
+prefix  = "YA_ARRAY_INIT_" 
+repeats = 3
+[[definition]] 
+key        = "emsg_print"
+name       = "ERROR"     
+parameters = ["message"] 
+expansion  = "static_assert(false, message)"
+[[definition]] 
+key       = "emsg_unparity"
+name      = "ERROR_MESSAGE_UNPARITY"
+expansion = "\"@{prefix}: [Argument unparity]  Error code doesn't have its message pair.\""
+[[definition]] 
+key       = "emsg_no_args"
+name      = "ERROR_MESSAGE_NO_ARGS"
+expansion = "\"@{prefix}: [No members] No member was specified for this enum type.\""
+[[definition]]
+key        = "array_init_empty"
+name       = "EMPTY"
+parameters = ["type", "terminator"] 
+expansion  = "( type ){terminator}"
+[core]
+xmva = "YA_ARRAY_INIT"
+args = [
+    {key = "type",       name = "type"},
+    {key = "terminator", name = "terminator"},
+    {varadict = 1}
+]
+[[generator]]
+preamble  = "( ${type} ){"
+repeat    = "$(0)$[, ]"
+postamble = ", ${terminator}}"
+[generator.fallbacks]
+unparity = "@{emsg_print}(@{emsg_unparity});"
+empty    = "@{emsg_print}(@{emsg_no_args});"

@@ -1,0 +1,40 @@
+[common]
+output  = "../module/ya_flags.h" 
+prefix  = "YA_FLAGS_" 
+repeats = 20 
+
+
+[[definition]] 
+key        = "emsg_print"
+name       = "ERROR"     
+parameters = ["message"] 
+expansion  = "static_assert(false, message)"
+
+[[definition]] 
+key       = "emsg_unparity"
+name      = "ERROR_MESSAGE_UNPARITY"
+expansion = "\"@{prefix}: [Argument unparity]  Error code doesn't have its message pair.\""
+
+[[definition]] 
+key       = "emsg_no_args"
+name      = "ERROR_MESSAGE_NO_ARGS"
+expansion = "\"@{prefix}: [No members] No member was specified for this enum type.\""
+
+
+[core]
+xmva = "YA_FLAGS"
+args = [
+    {key = "lowname",  name = "lowercase_name"},
+    {key = "uprname", name = "UPPERCASE_NAME"},
+    {varadict = 1}
+]
+
+
+[[generator]]
+preamble  = "enum ya_ ## ${lowname} ## _flags {"
+repeat    = "YA_ ## ${uprname} ## _FLAG_ ## $(0) = 1 << ($. - 1)$[, ]"
+postamble = "};"
+
+[generator.fallbacks]
+unparity = "@{emsg_print}(@{emsg_unparity});"
+empty    = "@{emsg_print}(@{emsg_no_args});"

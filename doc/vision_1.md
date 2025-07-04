@@ -106,3 +106,25 @@ Sa time mislim kad kažem da se kostur same igre isprogramira unutar C-a
 a nadopuni se sa Lua kodom.    
 
 ECS bi bio kul ali možemo zato napravit nekakvi hibridni ECS.
+
+-------
+
+YA_FLAGS(lowercase, UPPERCASE, 
+  Flag1,
+  Flag2,
+  Flag3...
+)
+
+ya_lowercase_flag_t x = YA_UPPERCASE_FLAG_FlagX
+
+YA_FLAG_TO_STRING(x)
+
+YA_STRUCT(lowecase, UPPERCASE
+  kind x, to_string(x)
+  kind y, to_string(y)
+)
+
+ya_lowercase_struct_t x = ()
+
+YA_STRUCT_TO_STRING(x)
+YA_COMMON_TO_STRING(x)
