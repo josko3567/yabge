@@ -1,6 +1,7 @@
 #pragma once
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wwritable-strings" // this aint no c++
+#include "ya_result.h"
 #define __YA__STRINGIFY(x) #x
 #define __YA__TOSTRING(x) __YA__STRINGIFY(x)
 

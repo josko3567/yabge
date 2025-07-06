@@ -23,31 +23,16 @@
 /// we do not care
 #define YA_ASSERT(expr) assert(expr)
 
-/**** ARGUMENTS */
-#define YA_IN    // Used to mark a argument as input
-#define YA_OUT   // Used to mark a argument as output
-#define YA_INOUT // Used to mark a argument as input/output
-
 /**** DECL */
 #define YA_DECL_NODISCARD [[nodiscard]] // For results that must be read.
 
-#include "module/ya_result.h"
+#include "module/ya_arg_io.h"
+#include "module/ya_ecgen.h"
 
-// typedef struct ya_option_st {
-//     YA_OPTION_SOME,
-//     YA_OPTION_NONE
-// } ya_option;
-
-// #define YA_OPTION_NEW_TYPE(type) struct ya_option_ ## type ## { \
-//     type inner; \
-//     ya_option kind; \
-// }
-
-// #define YA_OPTION_IS_SOME(value) (value.kind == YA_OPTION_SOME)
-// #define YA_OPTION_IS_NONE(value) (value.kind == YA_OPTION_NONE)
-// #define YA_OPTION_NEW_SOME(type, value) (ya_option_ ## type ## ){.inner = value, .kind = YA_OPTION_SOME}
-// #define YA_OPTION_NEW_NONE(type, value) (ya_option_ ## type ## ){.inner = value, .kind = YA_OPTION_NONE}
-// #define YA_OPTION_UNWRAP(value) value.inner
+YA_ECGEN(
+    common, COMMON,
+    NULL_PTR, "Pointer recived was a nullptr!"
+)
 
 typedef struct yabge_st { 
     SDL_Window *window_handle;

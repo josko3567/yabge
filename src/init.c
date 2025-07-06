@@ -4,7 +4,7 @@ ya_result ya_init(
     YA_OUT yabge *context
 ) {
 
-    ASS(context != NULL);
+    assert(context != NULL);
 
 
     return YA_OK;

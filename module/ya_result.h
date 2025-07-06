@@ -1,5 +1,8 @@
 #pragma once
 #include <stdint.h>
+#include <assert.h>
+#include <stddef.h>
+#include "ya_common_string.h"
 
 /// Kind of result we can recive, for
 /// `YA_RESULT_ERROR` we return extra error data.
@@ -27,7 +30,11 @@ struct ya_result_code {
     const char **message_conversion_table;
 };
 
-#define YA_RESULT_CODE_EMPTY (struct ya_result_code){0}
+#define YA_RESULT_CODE_VALUE_EMPTY INT32_MIN
+#define YA_RESULT_CODE_EMPTY (struct ya_result_code){\
+    .value = YA_RESULT_CODE_VALUE_EMPTY}
+
+#define YA_RESULT_CODE_IS_EMPTY(code) ((code).value == YA_RESULT_CODE_VALUE_EMPTY)
 
 /// Extra data we give for errors.
 struct ya_result_error_data {
@@ -67,12 +74,12 @@ typedef struct ya_result_st {
 
 /// Return a ERR `ya_result` without a code.
 /// For detailed explanation check out `ya_result` documentation.
-#define YA_ERR(err_name, err_message) (ya_result) { \
+#define YA_ERR(err_name, err_message, ...) (ya_result) { \
     .kind   = YA_RESULT_ERROR, \
     .on_err = (struct ya_result_error_data) { \
         .code     = YA_RESULT_CODE_EMPTY, \
         .name     = err_name, \
-        .message  = err_message, \
+        .message  = ya_format(err_message, ##__VA_ARGS__), \
         .function = __func__, \
         .line     = __LINE__  \
     } \
@@ -80,12 +87,12 @@ typedef struct ya_result_st {
 
 /// Return a ERR `ya_result` with a code.
 /// For detailed explanation check out `ya_result` documentation.
-#define YA_ERR_CODE(err_code, err_name, err_message) (ya_result) { \
+#define YA_ERR_CODE(err_code, err_name, err_message, ...) (ya_result) { \
     .kind   = YA_RESULT_ERROR, \
     .on_err = (struct ya_result_error_data) { \
         .code     = err_code, \
         .name     = err_name, \
-        .message  = err_message, \
+        .message  = ya_format(err_message, ##__VA_ARGS__), \
         .function = __func__, \
         .line     = __LINE__  \
     } \
@@ -95,8 +102,8 @@ typedef struct ya_result_st {
     .kind   = YA_RESULT_ERROR, \
     .on_err = (struct ya_result_error_data) { \
         .code     = err_code, \
-        .name     = NULL, \
-        .message  = NULL, \
+        .name     = nullptr, \
+        .message  = nullptr, \
         .function = __func__, \
         .line     = __LINE__  \
     } \
@@ -113,5 +120,3 @@ typedef struct ya_result_st {
 // Read the result type that was returned.
 #define YA_RESULT_ON_ERR_EXT(expr, result) \
     for(__auto_type result = expr; YA_RESULT_IS_ERR(result); YA_RESULT_SET_OK(result)) 
-
-#include "ya_ecgen.h"

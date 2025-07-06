@@ -1,7 +1,7 @@
 [common]
 output  = "../module/ya_array_init.h" 
 prefix  = "YA_ARRAY_INIT_" 
-repeats = 3
+repeats = 30
 [[definition]] 
 key        = "emsg_print"
 name       = "ERROR"     
