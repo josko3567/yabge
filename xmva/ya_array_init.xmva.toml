@@ -1,5 +1,5 @@
 [common]
-output  = "../module/ya_array_init.h" 
+output  = "../module/xmva/ya_array_init.h" 
 prefix  = "YA_ARRAY_INIT_" 
 repeats = 30
 [[definition]] 

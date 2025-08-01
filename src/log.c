@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <stdarg.h>
 
-#include "../module/ya_arg_io.h"
+#include "../module/ya_io.h"
 #include "../module/ya_result.h"
 
 static _Atomic bool ya_log_is_active_variable = 0;
@@ -69,10 +69,9 @@ ya_log(
 
 ya_result
 ya_log_init(
-    YA_IN bool i_enabled,
     YA_IN const char *iOPT_log_file
 ) {
-    ya_set_logging_enabled(i_enabled);
+    ya_set_logging_enabled(true);
     if(iOPT_log_file != nullptr) {
         FILE *stream = nullptr;
         if((stream = fopen(iOPT_log_file, "w")) == nullptr) {

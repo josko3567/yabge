@@ -2,7 +2,9 @@
 #include <stdint.h>
 #include <assert.h>
 #include <stddef.h>
-#include "ya_common_string.h"
+
+// For ya_format.
+#include "ya_string.h"
 
 /// Kind of result we can recive, for
 /// `YA_RESULT_ERROR` we return extra error data.
@@ -44,6 +46,7 @@ struct ya_result_error_data {
     const char     *name; 
     const char  *message; 
     const char *function; // Autofilled by macros.
+    const char     *file; // Autofilled by macros.
     uint32_t        line; // Autofilled by macros.
 
 };
@@ -81,6 +84,7 @@ typedef struct ya_result_st {
         .name     = err_name, \
         .message  = ya_format(err_message, ##__VA_ARGS__), \
         .function = __func__, \
+        .file     = __FILE__, \
         .line     = __LINE__  \
     } \
 }
@@ -94,6 +98,7 @@ typedef struct ya_result_st {
         .name     = err_name, \
         .message  = ya_format(err_message, ##__VA_ARGS__), \
         .function = __func__, \
+        .file     = __FILE__, \
         .line     = __LINE__  \
     } \
 }
@@ -105,6 +110,7 @@ typedef struct ya_result_st {
         .name     = nullptr, \
         .message  = nullptr, \
         .function = __func__, \
+        .file     = __FILE__, \
         .line     = __LINE__  \
     } \
 }
@@ -120,3 +126,10 @@ typedef struct ya_result_st {
 // Read the result type that was returned.
 #define YA_RESULT_ON_ERR_EXT(expr, result) \
     for(__auto_type result = expr; YA_RESULT_IS_ERR(result); YA_RESULT_SET_OK(result)) 
+
+
+#ifndef YA_RESULT_PRINTER
+#define YA_RESULT_PRINTER(result) _ya_result_printer(result)
+#endif
+
+void _ya_result_printer(ya_result result);

@@ -1,153 +1,287 @@
 #include "../module/ya_cli.h"
-#include "../module/ya_array_init.h"
 #include "../module/ya_result.h"
-#include "../module/ya_arg_io.h"
-#include "../module/ya_common_error.h"
+#include "../module/ya_io.h"
+#include "../module/ya_string.h"
+#include "../module/ya_errors.h"
 
+#include "../module/xmva/ya_array_init.h"
+#include "../module/xmva/ya_cli_value_kind_body.h"
+#include "../module/xmva/ya_ecgen.h"
+
+#include <ctype.h>
 #include <string.h>
-
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wincompatible-pointer-types-discards-qualifiers" // this aint no c++
 
 YA_ECGEN(
     cli, CLI, 
-    UNKNOWN_PREFIX, "CLI prefix for a argument found did not match any known prefix."
+    UNMATCHED_PREFIX, "CLI prefix for a argument found did not match the namespace prefix.",
+    INVALID_ARGUMENT_DEFINITION, "During some process, a defined argument was discovered to be invalid/incomplete.",
+    INVALID_UNPARSED_ARGUMENT, "Error occured while parsing a string (unparsed argument) into a parsed argument."
 )
 
-#define YA_CLI_ARGUMENT_MAX 1024
-
-struct ya_cli_raw_argument {
-    char *id;    // Never nullptr
-    char *value; // nullptr if no value.
-};
+YA_CLI_ARGUMENT_VALUE_KIND_BODY( "",
+    FLAG,           bool,
+    INTEGER,        int,
+    FLOATING_POINT, double,
+    STRING,         char*
+)
 
 struct ya_cli_argument
-args[] = {
+yabge_args[] = {
     (struct ya_cli_argument){
-        .id    = YA_CLI_ARGUMENT_ID_LOG,
-        .flags = YA_CLI_ARGUMENT_FLAG_IS_SHORT 
-               | YA_CLI_ARGUMENT_FLAG_IS_LONG,
-        .kind  = YA_CLI_ARGUMENT_VALUE_KIND_FLAG,
-        .sets  = YA_ARRAY_INIT_EMPTY(char*[], nullptr)
+        .id = YA_CLI_ARGUMENT_ID_LOG,
+        .flags = {
+            .prefix = {
+                .use_full    = true,
+                .use_partial = true
+            }
+        },
+        .value_kind = YA_CLI_ARGUMENT_VALUE_KIND_FLAG,
+        .sets = YA_ARRAY_INIT_EMPTY(char*[], nullptr),
+        .symbols = YA_CLI_ARGUMENT_SYMBOLS_YABGE
     },
     (struct ya_cli_argument){
-        .id    = YA_CLI_ARGUMENT_ID_LOGFILE,
-        .flags = YA_CLI_ARGUMENT_FLAG_IS_LONG,
-        .kind  = YA_CLI_ARGUMENT_VALUE_KIND_FLAG,
-        .sets  = YA_ARRAY_INIT(char*[], nullptr, 
-            YA_CLI_ARGUMENT_ID_LOG
-        )
-    },
+        .id = YA_CLI_ARGUMENT_ID_LOGFILE,
+        .flags = {
+            .prefix = {
+                .use_full    = true,
+                .use_partial = false
+            }
+        },
+        .value_kind = YA_CLI_ARGUMENT_VALUE_KIND_STRING,
+        .sets = YA_ARRAY_INIT(char*[], nullptr, 
+            (char*)YA_CLI_ARGUMENT_ID_LOG
+        ),
+        .symbols = YA_CLI_ARGUMENT_SYMBOLS_YABGE
+    }
 };
 
-/// Returns weather the string starts with 'prefix' or not.
 bool
-ya_cli_string_starts_with(
-    YA_IN const char *i_str, 
-    YA_IN const char *i_prefix
-) {
-
-    size_t 
-        s_len = strlen(i_str),
-        p_len = strlen(i_prefix);
-    
-    if(s_len < p_len
-    && strncmp(i_str, i_prefix, p_len) != 0)  
-        return false;
-
-    return false;
-
+ya_cli_is_symbol_character(char c) {
+    return
+        (c >= '!' && c <= '/') ||
+        (c >= ':' && c <= '@') ||
+        (c >= '[' && c <= '`') ||
+        (c >= '{' && c <= '~') 
+    ;
 }
 
-/// Returns the prefix kind, long or short. 
-/// 
-/// Errors
-/// ------
-/// If 'length' or 'str' is equal to nullptr, we throw a YA_COMMON_ERROR_CODE_NULL_PTR.
-/// If no prefix was matched, we return a default non coded error.
 ya_result
-ya_cli_prefix_kind(
-    YA_IN  const char *i_str,
-    YA_OUT enum ya_cli_argument_flags *o_length
+ya_cli_fuzzy_argument_cleanup(YA_IN struct ya_cli_argument * i_fuzzy_argument)
+{
+    return YA_OK;
+}
+
+/// Notes:
+/// o_argument_value recives a malloced value.
+ya_result
+ya_cli_parsed_argument_value_from_string(
+    YA_IN const char *restrict i_string,
+    YA_IN size_t i_string_size,
+    YA_OUT struct ya_cli_parsed_argument_value **o_argument_value
+) {
+    return YA_OK;
+}
+
+/// Notes:
+/// o_argument_value, o_argument_prefix && o_argument_name recives a malloced value.
+ya_cli_result
+ya_cli_fuzzy_argument_from_string(
+    YA_IN const char *restrict i_string, // Necemo sds jer dobijemo char** iz main-a.
+    YA_IN size_t i_string_size,
+    YA_OUT sds *o_argument_prefix,
+    YA_OUT sds *o_argument_name,
+    YA_OUT sds *o_argument_raw_value
 ) {
 
-    if(o_length == nullptr
-    || i_str    == nullptr) 
-        return YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_NULL_PTR);
+    
+    size_t string_section_start = 0;
+    sds prefix = sdsempty();
+    sds name   = sdsempty();
+    sds value  = sdsempty();
+    ya_cli_result to_return = YA_OK;
 
     if(
-        ya_cli_string_starts_with(i_str, YA_CLI_PARSER_SYMBOL_STARTER_DOUBLE_DASH)
+        prefix == nullptr ||
+        name   == nullptr ||
+        value  == nullptr
+    ) 
+    {return YA_ERR("Invalid allocation", "Allocator returned a nullptr!");}
+
+    // Parse until we reach first non symbol character.
+    for(
+        size_t i = string_section_start; 
+            (i < i_string_size || i_string[i] == '\0') 
+            && ya_cli_is_symbol_character(i_string[i]);
+        i += sizeof(char)
     ) {
-
-        *o_length = YA_CLI_ARGUMENT_FLAG_IS_LONG;
-        return YA_OK;
-
-    } else if (
-        ya_cli_string_starts_with(i_str, YA_CLI_PARSER_SYMBOL_STARTER_SINGLE_DASH)
-    ) {
-
-        *o_length =  YA_CLI_ARGUMENT_FLAG_IS_SHORT;
-        return YA_OK;
-
+        sdscatlen(prefix, i_string+i, sizeof(char));
     }
 
-    return YA_ERR(
-        "No prefix matched", 
-        "The string \"%s\" didn't match any prefix",
-        i_str
-    );
+    if(sdslen(prefix) == i_string_size - string_section_start) {
+        to_return = YA_ERR_CODE(
+            YA_CLI_ERROR_CODE_INVALID_UNPARSED_ARGUMENT, 
+            "Prefix matched only.", 
+            "Entire string: `%s` (unparsed argument) is made out of symbol characters.",
+            i_string
+        );
+        goto on_err;
+    }
 
-}
+    if(sdslen(prefix) == 0) {
+        to_return = YA_ERR_CODE(
+            YA_CLI_ERROR_CODE_INVALID_UNPARSED_ARGUMENT, 
+            "No prefix found.", 
+            "String: `%s` did not contain a prefix.",
+            i_string
+        );
+        goto on_err;
+    }
 
+    string_section_start += sdslen(prefix);
 
-ya_result
-ya_cli_parse_string(
-    YA_IN  const char *i_raw,
-    YA_OUT struct ya_cli_parsed_argument *o_parsed
-) {
+    for(
+        size_t i = string_section_start; 
+            (i < i_string_size || i_string[i] == '\0') 
+            && isalnum(i_string[i]);
+        i += sizeof(char)
+    ) {
+        sdscatlen(name, i_string+i, sizeof(char));
+    }
 
-    if(i_raw    == nullptr
-    || o_parsed == nullptr) 
-        return YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_NULL_PTR);
+    if(sdslen(name) == 0) {
+        to_return = YA_ERR_CODE(
+            YA_CLI_ERROR_CODE_INVALID_UNPARSED_ARGUMENT, 
+            "No name found.", 
+            "String: `%s` did not contain a name.",
+            i_string
+        );
+        goto on_err;
+    }
 
-    struct ya_cli_parsed_argument out = {0};
-    enum ya_cli_argument_flags length = {0};
+    // If we matched the entierty of the string with name.
+    if(sdslen(name) == i_string_size - string_section_start) {
+        goto on_success;
+    }
 
-    YA_RESULT_ON_ERR_EXT(ya_cli_prefix_kind(i_raw, &length), result) {
+    string_section_start += sdslen(name);
 
-        if(YA_RESULT_CODE_IS_EMPTY(result.on_err.code)) {
-            return result;
-        }
-
-        return YA_ERR_CODE(
-            YA_CLI_ERROR_CODE_UNKNOWN_PREFIX, 
-            nullptr, 
-            nullptr
+    if(i_string[string_section_start] == YA_CLI_ARGUMENT_DELIMITER_SYMBOL) {
+        string_section_start++;
+    } else {
+        to_return = YA_ERR_CODE(
+            YA_CLI_ERROR_CODE_INVALID_UNPARSED_ARGUMENT, 
+            "Invalid delimiter.", 
+            "String: `%s` contains a invalid delimiter on column %zu.",
+            i_string, string_section_start+1
         );
 
+        goto on_err;
     }
 
-
-    for(int i = 0; i_raw[i] == '\0'; i++) {
-        char ch = i_raw[i];
+    sdscatlen(value, i_string+string_section_start, i_string_size-string_section_start);
+    
+    if(sdslen(value) == 0) {
         
-        
+        to_return = YA_ERR_CODE(
+            YA_CLI_ERROR_CODE_INVALID_UNPARSED_ARGUMENT, 
+            "No value found.", 
+            "String: `%s` did not contain a value even though it has a delimiter '%c'.",
+            i_string, YA_CLI_ARGUMENT_DELIMITER_SYMBOL
+        );
 
+        goto on_err;
     }
+    
+on_success:
+
+    *o_argument_name = name;
+    *o_argument_prefix = prefix;
+    if(sdslen(value) != 0) {
+        *o_argument_raw_value = value;
+    } else {
+        *o_argument_raw_value = nullptr;
+    }
+    return YA_OK;
+
+on_err:
+
+    sdsfree(name);
+    sdsfree(prefix);
+    sdsfree(value);
+    return to_return;
+
 }
 
+void
+ya_cli_match_argument(
+    YA_IN const sds i_prefix,
+    YA_IN const sds i_name,
+    YA_IN const struct ya_cli_argument *i_arguments,
+    YA_IN size_t i_argument_count,
+    YA_OUT size_t *o_matched_index
+) {
+
+    for(size_t i = 0; i < i_argument_count; i++) {
+
+        if(
+            (
+                strcmp(i_prefix, i_arguments[i].id) == 0 &&
+                sdslen(i_prefix) == strlen(i_arguments[i].id)
+            )
+
+
+        )
+
+    }
+
+}
+
+[[nodiscard]]
 ya_result
-ya_cli_parse(
-    YA_IN  const char **i_raws,
-    YA_OUT struct ya_cli_parsed_argument **o_parsed
+ya_cli_parsed_arguments_from_string(
+    YA_IN const char *restrict i_string,
+    YA_IN const struct ya_cli_argument * i_arguments,
+    YA_IN size_t i_argument_count,
+    YA_OUT struct ya_cli_parsed_argument ** o_parsed_arguments
 ) {
+
+    size_t string_size;
+    if(
+        i_string == nullptr ||
+        i_arguments == nullptr ||
+        o_parsed_arguments == nullptr ||
+        (string_size = strlen(i_string)) <= 0
+    ) {
+        return YA_ERR(
+            "Invalid arguments", 
+            "Recived arguments with nullptrs, or strings with length of 0 or less."
+        );
+    }
+
+    sds
+        prefix    = nullptr,
+        name      = nullptr,
+        raw_value = nullptr;
+
+    YA_RESULT_ON_ERR_EXT(
+        ya_cli_fuzzy_argument_from_string(
+            i_string, 
+            string_size, 
+            &prefix,
+            &name,
+            &raw_value
+        ), 
+        result
+    ) {
+        return result;
+    }
+
+    
+    
     
 
 
-}
+    return YA_OK;
 
-bool ya_cli_argument_set(
-    const char *id
-) {
-    
+
 }

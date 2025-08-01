@@ -1,5 +1,5 @@
 [common]
-output  = "../module/ya_ecgen.h" # Output file, idk if i made this an optional lmao
+output  = "../module/xmva/ya_ecgen.h" # Output file, idk if i made this an optional lmao
                                  # update: i did but i didn't handle None so it just panics XD
 prefix  = "YA_ECGEN_"  # Prefix every "name" variable will get
 repeats = 20           # No. varadict arguments the xmva can process
@@ -25,9 +25,7 @@ expansion = "\"@{prefix}: [No members] No member was specified for this enum typ
 # Just shoved into the file
 raw = """
 #pragma once
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wwritable-strings" // this aint no c++
-#include "ya_result.h"
+#include "../ya_result.h"
 #define __YA__STRINGIFY(x) #x
 #define __YA__TOSTRING(x) __YA__STRINGIFY(x)
 """

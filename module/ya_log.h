@@ -7,7 +7,7 @@
 #include <stdatomic.h>
 #include <stdio.h>
 
-#include "../module/ya_arg_io.h"
+#include "../module/ya_io.h"
 #include "../module/ya_result.h"
 
 static inline void ya_set_logging_enabled(YA_IN bool i_enabled);
@@ -21,12 +21,10 @@ static inline char* ya_get_logging_stream(void);
 
 __attribute__((format(printf, 2, 3)))
 void ya_log(
-    YA_IN const char* __restrict i_namespace
-        __attribute__((nonnull)), 
-    YA_IN const char* __restrict i_fmt
-        __attribute__((nonnull)), 
+    YA_IN const char* __restrict i_namespace,
+    YA_IN const char* __restrict i_fmt,
     ...
-);
+) __attribute__((nonnull (1, 2)));
 
 #define YA_LOG(i_namespace, i_fmt, ...) \
     YA_LOG_IF_ACTIVE{ya_log(i_namespace, i_fmt, __VA_ARGS__)}
