@@ -36,18 +36,17 @@ struct ya_result_code {
 #define YA_RESULT_CODE_EMPTY (struct ya_result_code){\
     .value = YA_RESULT_CODE_VALUE_EMPTY}
 
-#define YA_RESULT_CODE_IS_EMPTY(code) ((code).value == YA_RESULT_CODE_VALUE_EMPTY)
-
 /// Extra data we give for errors.
 struct ya_result_error_data {
 
     struct ya_result_code code; // Read the type documentation.
 
     const char     *name; 
-    const char  *message; 
+    char        *message; 
     const char *function; // Autofilled by macros.
     const char     *file; // Autofilled by macros.
     uint32_t        line; // Autofilled by macros.
+    bool message_allocated;
 
 };
 
@@ -82,7 +81,23 @@ typedef struct ya_result_st {
     .on_err = (struct ya_result_error_data) { \
         .code     = YA_RESULT_CODE_EMPTY, \
         .name     = err_name, \
+        .message  = err_message, \
+        .message_allocated = false, \
+        .function = __func__, \
+        .file     = __FILE__, \
+        .line     = __LINE__  \
+    } \
+}
+
+/// Return a ERR `ya_result` without a code.
+/// For detailed explanation check out `ya_result` documentation.
+#define YA_ERR_FORMAT(err_name, err_message, ...) (ya_result) { \
+    .kind   = YA_RESULT_ERROR, \
+    .on_err = (struct ya_result_error_data) { \
+        .code     = YA_RESULT_CODE_EMPTY, \
+        .name     = err_name, \
         .message  = ya_format(err_message, ##__VA_ARGS__), \
+        .message_allocated = true, \
         .function = __func__, \
         .file     = __FILE__, \
         .line     = __LINE__  \
@@ -91,12 +106,27 @@ typedef struct ya_result_st {
 
 /// Return a ERR `ya_result` with a code.
 /// For detailed explanation check out `ya_result` documentation.
-#define YA_ERR_CODE(err_code, err_name, err_message, ...) (ya_result) { \
+/// Use sparingly and keep in mind that this does leak memory unless you cleanup .message.
+#define YA_ERR_CODE_FORMAT(err_code, err_name, err_message, ...) (ya_result) { \
     .kind   = YA_RESULT_ERROR, \
     .on_err = (struct ya_result_error_data) { \
         .code     = err_code, \
         .name     = err_name, \
         .message  = ya_format(err_message, ##__VA_ARGS__), \
+        .message_allocated = true, \
+        .function = __func__, \
+        .file     = __FILE__, \
+        .line     = __LINE__  \
+    } \
+}
+
+#define YA_ERR_CODE(err_code, err_name, err_message) (ya_result) { \
+    .kind   = YA_RESULT_ERROR, \
+    .on_err = (struct ya_result_error_data) { \
+        .code     = err_code, \
+        .name     = err_name, \
+        .message  = err_message, \
+        .message_allocated = false, \
         .function = __func__, \
         .file     = __FILE__, \
         .line     = __LINE__  \
@@ -109,16 +139,25 @@ typedef struct ya_result_st {
         .code     = err_code, \
         .name     = nullptr, \
         .message  = nullptr, \
+        .message_allocated = false, \
         .function = __func__, \
         .file     = __FILE__, \
         .line     = __LINE__  \
     } \
 }
 
-#define YA_RESULT_IS_OK(expr)   (expr.kind == YA_RESULT_OK)
-#define YA_RESULT_IS_ERR(expr)  (expr.kind == YA_RESULT_ERROR)
-#define YA_RESULT_SET_OK(expr)  (expr.kind =  YA_RESULT_OK)
-#define YA_RESULT_SET_ERR(expr) (expr.kind =  YA_RESULT_ERROR)
+#define YA_RESULT_CLEANUP(expr)  ({ \
+    if(expr.on_err.message_allocated == true && expr.on_err.message != nullptr) { \
+        free(expr.on_err.message); \
+    } \
+})
+
+#define YA_RESULT_IS_OK(expr)    (expr.kind == YA_RESULT_OK)
+#define YA_RESULT_IS_ERR(expr)   (expr.kind == YA_RESULT_ERROR)
+#define YA_RESULT_SET_OK(expr)   (expr.kind =  YA_RESULT_OK)
+#define YA_RESULT_SET_ERR(expr)  (expr.kind =  YA_RESULT_ERROR)
+#define YA_RESULT_HAS_CODE(expr) (expr.on_err.code.value != YA_RESULT_CODE_VALUE_EMPTY)
+#define YA_RESULT_GET_CODE(expr) (expr.on_err.code.value)
 
 #define YA_RESULT_ON_OK(expr)  if(YA_RESULT_IS_OK(expr))
 #define YA_RESULT_ON_ERR(expr) if(YA_RESULT_IS_ERR(expr))

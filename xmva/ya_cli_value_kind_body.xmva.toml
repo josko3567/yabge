@@ -1,0 +1,70 @@
+[common]
+output  = "../module/xmva/ya_cli_value_kind_body.h" 
+prefix  = "YA_CLI_ARGUMENT_VALUE_KIND_BODY_" 
+repeats = 30
+[[definition]] 
+key        = "emsg_print"
+name       = "ERROR"     
+parameters = ["message"] 
+expansion  = "static_assert(false, message)"
+[[definition]] 
+key       = "emsg_unparity"
+name      = "ERROR_MESSAGE_UNPARITY"
+expansion = "\"@{cross_prefix}: [Argument unparity] Value kind is missing its type pair.\""
+[[definition]] 
+key       = "emsg_no_args"
+name      = "ERROR_MESSAGE_NO_ARGS"
+expansion = "\"@{cross_prefix}: [No members] No varadict arguments given.\""
+
+[preamble]
+raw = """
+#include <stdlib.h>
+"""
+keys = [
+    {key = "cross_prefix", name = {tags = ["NO_PREFIX"], string = "YA_CLI_ARGUMENT_VALUE_KIND_"}},
+    {key = "allocator", name = {tags = ["NO_PREFIX"], string = "malloc"}},
+    {key = "data_type", name = {tags = ["NO_PREFIX"], string = "void*"}},
+
+    {key = "func_new_name", name = {tags = ["NO_PREFIX"], string = "@{cross_prefix} ## $(0) ## _ALLOCATOR"}},
+    {key = "func_new", name = {tags = ["NO_PREFIX"], string = "@{data_type} @{func_new_name}() {return (@{data_type})@{allocator}(sizeof($(1)));}"}},
+
+    {key = "func_get_name", name = {tags = ["NO_PREFIX"], string = "@{cross_prefix} ## $(0) ## _GET"}},
+    {key = "func_get", name = {tags = ["NO_PREFIX"], string = "$(1) @{func_get_name}(@{data_type} data) {return *($(1)*)data;}"}},
+
+    {key = "func_set_name", name = {tags = ["NO_PREFIX"], string = "@{cross_prefix} ## $(0) ## _SET"}},
+    {key = "func_set", name = {tags = ["NO_PREFIX"], string = "void @{func_set_name}(@{data_type} data, $(1) value) {*($(1)*)data = value; }"}}
+]
+
+[core]
+xmva = "YA_CLI_ARGUMENT_VALUE_KIND_BODY"
+args = [
+    {key = "dummy", name = "dummy"},
+    {varadict = 2}
+]
+
+[[generator]]
+preamble  = ""
+repeat    = "@{func_set}"
+postamble = ""
+
+[generator.fallbacks]
+unparity = "@{emsg_print}(@{emsg_unparity});"
+empty    = "@{emsg_print}(@{emsg_no_args});"
+
+[[generator]]
+preamble  = ""
+repeat    = "@{func_get}"
+postamble = ""
+
+[generator.fallbacks]
+unparity = "@{emsg_print}(@{emsg_unparity});"
+empty    = "@{emsg_print}(@{emsg_no_args});"
+
+[[generator]]
+preamble  = ""
+repeat    = "@{func_new}"
+postamble = ""
+
+[generator.fallbacks]
+unparity = "@{emsg_print}(@{emsg_unparity});"
+empty    = "@{emsg_print}(@{emsg_no_args});"

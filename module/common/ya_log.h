@@ -7,8 +7,8 @@
 #include <stdatomic.h>
 #include <stdio.h>
 
-#include "../module/ya_io.h"
-#include "../module/ya_result.h"
+#include "ya_io.h"
+#include "ya_result.h"
 
 static inline void ya_set_logging_enabled(YA_IN bool i_enabled);
 static inline bool ya_is_logging_enabled(void);

@@ -3,11 +3,15 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/cdefs.h>
+#include "../module/common/ya_io.h"
 
 __attribute__((format(printf, 1, 2)))
 __attribute__((__warn_unused_result__))
 char*
-ya_format(const char *__restrict i_fmt, ...) { // Stack overflow, mmmm
+ya_format(
+    YA_IN const char *__restrict i_fmt, 
+    ...
+) { 
 
     if(i_fmt == nullptr)
         return nullptr;

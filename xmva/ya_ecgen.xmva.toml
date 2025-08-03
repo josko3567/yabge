@@ -25,7 +25,7 @@ expansion = "\"@{prefix}: [No members] No member was specified for this enum typ
 # Just shoved into the file
 raw = """
 #pragma once
-#include "../ya_result.h"
+#include "../common/ya_result.h"
 #define __YA__STRINGIFY(x) #x
 #define __YA__TOSTRING(x) __YA__STRINGIFY(x)
 """

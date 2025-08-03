@@ -2,9 +2,11 @@
 #include <stdint.h>
 #include "ya_io.h"
 #include "ya_result.h"
-#include "xmva/ya_ecgen.h"
-#include "xmva/ya_cli_value_kind_template.h"
+#include "../xmva/ya_ecgen.h"
+#include "../xmva/ya_cli_value_kind_template.h"
 
+#define YA_CLI_ARGUMENT_SETS_MAX_COUNT 16
+#define YA_CLI_ARGUMENT_PARSED_MAX_COUNT 2048
 
 #define YA_CLI_ARGUMENT_DELIMITER_SYMBOL '='
 
@@ -36,10 +38,6 @@ YA_CLI_ARGUMENT_VALUE_KIND_TEMPLATE( "",
     FLOATING_POINT, double,
     STRING,         char*
 )
-
-#define YA_CLI_ARGUMENT_VALUE_KIND_FLAG_ALLOCATE
-#define YA_CLI_ARGUMENT_VALUE_KIND_FLAG_INPUT(value) 
-#define YA_CLI
 
 /// Custom.
 #define YA_CLI_ARGUMENT_ID_LOG     "log"
@@ -77,20 +75,26 @@ struct ya_cli_parsed_argument_value {
 };
 
 struct ya_cli_parsed_argument {
-    struct ya_cli_argument *match; // Matched argument pointer.
+    const struct ya_cli_argument *match; // Matched argument pointer.
     struct ya_cli_parsed_argument_value value; // Parsed value.
 };
 
-/// Can return multiple parsed arguments due to sets.
-[[nodiscard]]
-ya_result
-ya_cli_parsed_arguments_from_string(
-    YA_IN const char *restrict i_string,
-    YA_IN const struct ya_cli_argument * i_arguments,
-    YA_IN size_t i_argument_count,
-    YA_OUT struct ya_cli_parsed_argument ** o_parsed_arguments
-);
+extern struct ya_cli_argument yabge_args[];
+extern const size_t yabge_args_count;
 
+#define YA_CLI_PARSED_ARGUMENT_MATCH(parsed_arg, _id, _symbols) \
+    ( \
+        strcmp((parsed_arg).match->id, _id) && \
+        strlen((parsed_arg).match->id) == strlen(_id) \
+        && \
+        strcmp((parsed_arg).match->symbols.prefix.full, _symbols.prefix.full) && \
+        strlen((parsed_arg).match->symbols.prefix.full) == strlen(_symbols.prefix.full) \
+        && \
+        strcmp((parsed_arg).match->symbols.prefix.partial, _symbols.prefix.partial) && \
+        strlen((parsed_arg).match->symbols.prefix.partial) == strlen(_symbols.prefix.partial) \        
+    )
+
+[[nodiscard]]
 ya_result
 ya_cli_fuzzy_argument_from_string(
     YA_IN const char *restrict i_string, // Necemo sds jer dobijemo char** iz main-a.
@@ -98,4 +102,26 @@ ya_cli_fuzzy_argument_from_string(
     YA_OUT sds *o_argument_prefix,
     YA_OUT sds *o_argument_name,
     YA_OUT sds *o_argument_raw_value
+);
+
+/// Can return multiple parsed arguments due to sets.
+[[nodiscard]]
+ya_result
+ya_cli_parsed_arguments_from_string(
+    YA_IN const char *restrict i_string,
+    YA_IN const struct ya_cli_argument *i_arguments,
+    YA_IN size_t i_argument_count,
+    YA_OUT struct ya_cli_parsed_argument **o_parsed_arguments,
+    YA_OUT size_t *o_parsed_argument_count
+);
+
+[[nodiscard]]
+ya_result
+ya_cli_parsed_arguments_from_strings_skip_unmatched(
+    YA_IN const char **restrict i_strings,
+    YA_IN size_t i_string_count,
+    YA_IN const struct ya_cli_argument *i_arguments,
+    YA_IN size_t i_argument_count,
+    YA_OUT struct ya_cli_parsed_argument **o_parsed_arguments,
+    YA_OUT size_t *o_parsed_argument_count
 );

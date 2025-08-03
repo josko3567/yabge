@@ -3,8 +3,8 @@
 #include <stdio.h>
 #include <stdarg.h>
 
-#include "../module/ya_io.h"
-#include "../module/ya_result.h"
+#include "../module/common/ya_io.h"
+#include "../module/common/ya_result.h"
 
 static _Atomic bool ya_log_is_active_variable = 0;
 static FILE *ya_log_stream = nullptr;
