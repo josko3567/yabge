@@ -49,7 +49,7 @@ args = [
 ]
 
 [[generator]]
-preamble  = "enum ya_cli_argument_value_kind {"
+preamble  = "enum ya_cli_argument_value_kind_en {"
 repeat    = "@{cross_prefix} ## $(0) $[,]"
 postamble = "};"
 

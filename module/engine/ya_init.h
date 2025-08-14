@@ -1,19 +1,58 @@
 #pragma once
-#include "../common/ya_result.h"
+
+#include "../../lib/sds/sds.h"
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
-typedef struct yabge_st { 
-    SDL_Window *window_handle;
-} yabge_context;
+#include "ya_types.h"
+#include "../common/ya_io.h"
+#include "../common/ya_result.h"
+#include "../xmva/ya_ecgen_template.h"
 
+YA_ECGEN_TEMPLATE(
+    init, INIT,
+    ARGUMENT_PARSING_FAILED,  
+    LOGGING_INIT_FAILED,
+    SDL3_FAILURE,
+    INVALID_ARGUMENTS
+)
+
+enum yabge_context_kind {
+
+    YABGE_CONTEXT_SDL3
+
+};
+
+struct ya_yabge_context_st {
+
+    enum yabge_context_kind kind;
+    struct {
+
+        // SDL window handle... 
+        SDL_Window  *window_handle;
+        // The surface contained by the window...
+        SDL_Surface *screen_surface;
+
+    } sdl3;
+
+};
+
+struct ya_window_data_ast {
+    sds             title;
+    ya_rect_t        size;
+    SDL_WindowFlags flags;
+};
+
+struct ya_yabge_context_st *
+ya_init_yabge_context();
 
 [[nodiscard]] 
-ya_result 
+ya_result_t
 ya_init(
     YA_IN  const char *i_vargs[],
-    YA_IN  size_t i_cargs,
-    YA_IN  size_t i_window_height,
-    YA_IN  size_t i_window_width,
-    YA_OUT yabge_context **o_context
+    YA_IN  size_t      i_cargs,
+    YA_IN  struct ya_window_data_ast  i_window_data
 );
+
+void
+ya_uninit();

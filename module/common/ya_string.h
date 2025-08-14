@@ -11,6 +11,3 @@ ya_format(
     YA_IN const char *__restrict i_fmt, 
     ...
 );
-
-// Dynamic strings for c
-#include "../../lib/sds/sds.h"

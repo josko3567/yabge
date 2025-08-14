@@ -13,9 +13,9 @@
 #define STRINGIFY(x) #x
 #define TOSTRING(x) STRINGIFY(x)
 
-struct ya_cli_argument
+struct ya_cli_argument_st
 yippe_args[] = {
-    (struct ya_cli_argument){
+    (struct ya_cli_argument_st){
         .id = YA_CLI_ARGUMENT_ID_LOG,
         .flags = {
             .prefix = {
@@ -27,7 +27,7 @@ yippe_args[] = {
         .sets = YA_ARRAY_INIT_EMPTY(char*[], nullptr),
         .symbols = YA_CLI_ARGUMENT_SYMBOLS_YABGE
     },
-    (struct ya_cli_argument){
+    (struct ya_cli_argument_st){
         .id = YA_CLI_ARGUMENT_ID_LOGFILE,
         .flags = {
             .prefix = {
@@ -41,7 +41,7 @@ yippe_args[] = {
         ),
         .symbols = YA_CLI_ARGUMENT_SYMBOLS_YABGE
     },
-    (struct ya_cli_argument){
+    (struct ya_cli_argument_st){
         .id = YA_CLI_ARGUMENT_TEST_ID_HELLO_WORLD,
         .flags = {
             .prefix = {
@@ -53,7 +53,7 @@ yippe_args[] = {
         .sets = YA_ARRAY_INIT_EMPTY(char*[], nullptr),
         .symbols = YA_CLI_ARGUMENT_SYMBOLS_YABGE
     },
-    (struct ya_cli_argument){
+    (struct ya_cli_argument_st){
         .id = YA_CLI_ARGUMENT_TEST_ID_INTEGER,
         .flags = {
             .prefix = {
@@ -65,7 +65,7 @@ yippe_args[] = {
         .sets = YA_ARRAY_INIT_EMPTY(char*[], nullptr),
         .symbols = YA_CLI_ARGUMENT_SYMBOLS_YABGE
     },
-    (struct ya_cli_argument){
+    (struct ya_cli_argument_st){
         .id = YA_CLI_ARGUMENT_TEST_ID_FLOATING_POINT,
         .flags = {
             .prefix = {
@@ -91,7 +91,7 @@ int main() {
         "--hello"
     };
 
-    struct ya_cli_parsed_argument *parsed = nullptr;
+    struct ya_cli_parsed_argument_st *parsed = nullptr;
     size_t count = 0;
 
     YA_RESULT_ON_ERR_EXT(
@@ -99,14 +99,13 @@ int main() {
             str, 
             sizeof(str)/sizeof(char*),
             yippe_args,
-            sizeof(yippe_args)/sizeof(struct ya_cli_argument), 
+            sizeof(yippe_args)/sizeof(struct ya_cli_argument_st), 
             &parsed,
             &count
         ),
         result
     ) {
         YA_RESULT_PRINTER(result);
-        YA_RESULT_CLEANUP(result);
         return 1;
     }
 
@@ -116,7 +115,7 @@ int main() {
 
     for(int i = 0; i < count; i++) {
 
-        struct ya_cli_parsed_argument *argument = &(parsed[i]);
+        struct ya_cli_parsed_argument_st *argument = &(parsed[i]);
         // __builtin_dump_struct(argument->match, printf);
 
         if(

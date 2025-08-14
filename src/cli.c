@@ -2,11 +2,11 @@
 #include "../module/common/ya_result.h"
 #include "../module/common/ya_io.h"
 #include "../module/common/ya_string.h"
-#include "../module/common/ya_errors.h"
+// #include "../module/common/ya_errors.h"
 
 #include "../module/xmva/ya_array_init.h"
 #include "../module/xmva/ya_cli_value_kind_body.h"
-#include "../module/xmva/ya_ecgen.h"
+#include "../module/xmva/ya_ecgen_body.h"
 
 #include <bits/floatn.h>
 #include <ctype.h>
@@ -14,15 +14,15 @@
 #include <stdio.h>
 #include <string.h>
 
-YA_ECGEN(
-    cli, CLI, 
+YA_ECGEN_BODY(
+    cli, CLI,
     UNSET_RESULT,                "Result variable was not set, but a error was thrown.",
-    MEMORY_ALLOCATION_FAILED,    "Memory allocation failed, returned a nullptr.",
     INVALID_PARAMETER,           "A function paramater was not meant to either be a nullptr or have a length of 0.",
     UNMATCHED_PREFIX,            "CLI prefix for a argument found did not match the namespace prefix.",
     INVALID_ARGUMENT_DEFINITION, "During some process, a defined argument was discovered to be invalid/incomplete.",
     INVALID_UNPARSED_ARGUMENT,   "Error occured while parsing a string (unparsed argument) into a parsed argument.",
-    UNMATCHED_ARGUMENT,          "Fuzzy argument data did not match any known arguments."
+    UNMATCHED_ARGUMENT,          "Fuzzy argument data did not match any known arguments.",
+    MEMORY_ALLOCATION_FAILED,    "Allocator returned a nullptr."
 )
 
 YA_CLI_ARGUMENT_VALUE_KIND_BODY( "",
@@ -32,9 +32,9 @@ YA_CLI_ARGUMENT_VALUE_KIND_BODY( "",
     STRING,         char*
 )
 
-struct ya_cli_argument
+struct ya_cli_argument_st
 yabge_args[] = {
-    (struct ya_cli_argument){
+    (struct ya_cli_argument_st){
         .id = YA_CLI_ARGUMENT_ID_LOG,
         .flags = {
             .prefix = {
@@ -46,7 +46,7 @@ yabge_args[] = {
         .sets = YA_ARRAY_INIT_EMPTY(char*[], nullptr),
         .symbols = YA_CLI_ARGUMENT_SYMBOLS_YABGE
     },
-    (struct ya_cli_argument){
+    (struct ya_cli_argument_st){
         .id = YA_CLI_ARGUMENT_ID_LOGFILE,
         .flags = {
             .prefix = {
@@ -62,7 +62,7 @@ yabge_args[] = {
     }
 };
 
-constexpr size_t yabge_args_count = sizeof(yabge_args)/sizeof(struct ya_cli_argument); 
+const size_t yabge_args_count = sizeof(yabge_args)/sizeof(struct ya_cli_argument_st); 
 
 bool
 ya_cli_is_symbol_character(char c) {
@@ -75,9 +75,9 @@ ya_cli_is_symbol_character(char c) {
 }
 
 [[nodiscard]]
-ya_cli_result 
+ya_cli_result_t
 ya_cli_argument_is_valid(
-    const struct ya_cli_argument *i_argument
+    const struct ya_cli_argument_st *i_argument
 ) {
 
     if(
@@ -95,7 +95,7 @@ ya_cli_argument_is_valid(
 /// Notes:
 /// o_argument_value, o_argument_prefix && o_argument_name recives a malloced value.
 [[nodiscard]]
-ya_cli_result
+ya_cli_result_t
 ya_cli_fuzzy_argument_from_string(
     YA_IN const char *restrict i_string, // Necemo sds jer dobijemo char** iz main-a.
     YA_IN size_t i_string_size,
@@ -115,7 +115,7 @@ ya_cli_fuzzy_argument_from_string(
     sds prefix = sdsnew("");
     sds name   = sdsnew("");
     sds value  = sdsnew("");
-    ya_cli_result to_return = YA_OK;
+    ya_cli_result_t to_return = YA_OK;
 
     if(
         prefix == nullptr ||
@@ -231,11 +231,11 @@ on_err:
 }
 
 [[nodiscard]]
-ya_cli_result
+ya_cli_result_t
 ya_cli_match_argument(
     YA_IN const sds i_prefix,
     YA_IN const sds i_name,
-    YA_IN const struct ya_cli_argument *i_arguments,
+    YA_IN const struct ya_cli_argument_st *i_arguments,
     YA_IN size_t i_argument_count,
     YA_OUT size_t *o_matched_index
 ) {
@@ -299,11 +299,11 @@ ya_cli_match_argument(
 
 
 [[nodiscard]]
-ya_cli_result
+ya_cli_result_t
 ya_cli_match_argument_for_sets(
-    YA_IN const struct ya_cli_argument_symbols i_symbols,
+    YA_IN const struct ya_cli_argument_symbols_st i_symbols,
     YA_IN const char *restrict i_name,
-    YA_IN const struct ya_cli_argument *i_arguments,
+    YA_IN const struct ya_cli_argument_st *i_arguments,
     YA_IN size_t i_argument_count,
     YA_OUT size_t *o_matched_index
 ) {
@@ -364,11 +364,11 @@ ya_cli_match_argument_for_sets(
 
 
 [[nodiscard]]
-ya_cli_result
+ya_cli_result_t
 ya_cli_match_argument_for_from_strings(
-    YA_IN const struct ya_cli_argument_symbols i_symbols,
+    YA_IN const struct ya_cli_argument_symbols_st i_symbols,
     YA_IN const char *restrict i_name,
-    YA_IN const struct ya_cli_parsed_argument *i_parsed_arguments,
+    YA_IN const struct ya_cli_parsed_argument_st *i_parsed_arguments,
     YA_IN size_t i_parsed_argument_count,
     YA_OUT size_t *o_matched_index
 ) {
@@ -422,11 +422,11 @@ ya_cli_match_argument_for_from_strings(
 
 
 [[nodiscard]]
-ya_result
+ya_cli_result_t
 ya_cli_parsed_argument_value_from_string(
     YA_IN sds i_string,
     YA_IN enum ya_cli_argument_value_kind i_kind,
-    YA_OUT struct ya_cli_parsed_argument_value **o_parsed_value
+    YA_OUT struct ya_cli_parsed_argument_value_st **o_parsed_value
 ) {
 
     if(
@@ -435,7 +435,7 @@ ya_cli_parsed_argument_value_from_string(
     ) 
     {return YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_INVALID_PARAMETER);}
 
-    struct ya_cli_parsed_argument_value parsed_value = {
+    struct ya_cli_parsed_argument_value_st parsed_value = {
         .kind = i_kind
     };
 
@@ -474,7 +474,6 @@ ya_cli_parsed_argument_value_from_string(
         {
             parsed_value.data = YA_CLI_ARGUMENT_VALUE_KIND_STRING_ALLOCATOR();
             __auto_type buffer = ya_format("%s", i_string);
-            printf("\n%s\n", buffer);
             if(
                 parsed_value.data == nullptr ||
                 buffer            == nullptr
@@ -494,8 +493,8 @@ ya_cli_parsed_argument_value_from_string(
     
     }
 
-    struct ya_cli_parsed_argument_value *allocated_parsed_value = malloc(
-        sizeof(struct ya_cli_parsed_argument_value)
+    struct ya_cli_parsed_argument_value_st *allocated_parsed_value = malloc(
+        sizeof(struct ya_cli_parsed_argument_value_st)
     );
 
     if(allocated_parsed_value == nullptr) {
@@ -503,7 +502,7 @@ ya_cli_parsed_argument_value_from_string(
         return YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_MEMORY_ALLOCATION_FAILED);
     }
 
-    memcpy(allocated_parsed_value, &parsed_value, sizeof(struct ya_cli_parsed_argument_value));
+    memcpy(allocated_parsed_value, &parsed_value, sizeof(struct ya_cli_parsed_argument_value_st));
     *o_parsed_value = allocated_parsed_value;
     
     return YA_OK;
@@ -511,16 +510,16 @@ ya_cli_parsed_argument_value_from_string(
 }
 
 [[nodiscard]]
-ya_result
+ya_cli_result_t
 ya_cli_parsed_arguments_from_string(
     YA_IN const char *restrict i_string,
-    YA_IN const struct ya_cli_argument *i_arguments,
+    YA_IN const struct ya_cli_argument_st *i_arguments,
     YA_IN size_t i_argument_count,
-    YA_OUT struct ya_cli_parsed_argument **o_parsed_arguments,
+    YA_OUT struct ya_cli_parsed_argument_st **o_parsed_arguments,
     YA_OUT size_t *o_parsed_argument_count
 ) {
 
-    ya_result returns = YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_UNSET_RESULT); 
+    ya_cli_result_t returns = YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_UNSET_RESULT); 
 
     sds
         prefix    = nullptr,
@@ -532,9 +531,9 @@ ya_cli_parsed_arguments_from_string(
         matched_index = 0,
         parsed_argument_count = 0;
 
-    struct ya_cli_parsed_argument_value *parsed_value = nullptr;
-    struct ya_cli_parsed_argument       *parsed       = nullptr;
-    struct ya_cli_parsed_argument       *parsed_sets  = nullptr;
+    struct ya_cli_parsed_argument_value_st *parsed_value = nullptr;
+    struct ya_cli_parsed_argument_st       *parsed       = nullptr;
+    struct ya_cli_parsed_argument_st       *parsed_sets  = nullptr;
 
 
     if(
@@ -556,7 +555,7 @@ ya_cli_parsed_arguments_from_string(
         ), 
         result
     ) {
-        returns = result;
+        returns = YA_RESULT_APPEND_TRACE(result);
         goto on_err;
     }
 
@@ -570,7 +569,7 @@ ya_cli_parsed_arguments_from_string(
         ),
         result
     ) {
-        returns = result;
+        returns = YA_RESULT_APPEND_TRACE(result);
         goto on_err;
     }
 
@@ -580,29 +579,33 @@ ya_cli_parsed_arguments_from_string(
         raw_value          == nullptr &&
         matched.value_kind != YA_CLI_ARGUMENT_VALUE_KIND_FLAG
     ) {
-        return YA_ERR_CODE_FORMAT(
+        returns = YA_ERR_CODE_FORMAT(
             YA_CLI_ERROR_CODE_INVALID_UNPARSED_ARGUMENT, 
             "No raw value", 
             "No raw value was found, but the matched argument is not a flag. id: `%s`",
             matched.id
         );
+        goto on_err;
     }
 
     if(
         raw_value != nullptr && 
         matched.value_kind == YA_CLI_ARGUMENT_VALUE_KIND_FLAG
     ) {
-        return YA_ERR_CODE(
+        returns = YA_ERR_CODE(
             YA_CLI_ERROR_CODE_INVALID_UNPARSED_ARGUMENT, 
             "Raw value found", 
             "Raw value was found, but the matched argument was a flag."
         );
+        goto on_err;
     }
 
-    parsed = calloc(1, sizeof(struct ya_cli_parsed_argument));
+    parsed = calloc(1, sizeof(struct ya_cli_parsed_argument_st));
     
-    if(parsed == nullptr)
-        return YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_MEMORY_ALLOCATION_FAILED);
+    if(parsed == nullptr) {
+        returns = YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_MEMORY_ALLOCATION_FAILED);
+        goto on_err;
+    }
 
     parsed->match = &(i_arguments[matched_index]);
 
@@ -616,7 +619,7 @@ ya_cli_parsed_arguments_from_string(
             ), 
             result
         ) {
-            returns = result;
+            returns = YA_RESULT_APPEND_TRACE(result);
             goto on_err;
         }
 
@@ -643,37 +646,49 @@ ya_cli_parsed_arguments_from_string(
             size_t set_matched_index = 0;
             __auto_type set = matched.sets[i];
 
-            YA_RESULT_ON_ERR_EXT(
-                ya_cli_match_argument_for_sets(
+            {
+                ya_result_t result = ya_cli_match_argument_for_sets(
                     matched.symbols,
                     set,
                     i_arguments,
                     i_argument_count,
                     &set_matched_index
-                ),
-                result
-            ) {
-                if(YA_RESULT_GET_CODE(result) != YA_CLI_ERROR_CODE_VALUE_UNMATCHED_ARGUMENT) {
-                    returns = result;
-                    goto on_err;
-                }
-                YA_RESULT_CLEANUP(result);
-                goto failed;
-            }
+                );
 
-            set_matched_indexes[set_matched_indexes_used++] = set_matched_index;
-            
-            failed: continue;
+                YA_RESULT_ON_ERR(result) 
+                {
+
+                    switch(YA_RESULT_GET_CODE(result)) 
+                    {
+
+                        case YA_CLI_ERROR_CODE_VALUE_UNMATCHED_ARGUMENT:
+                        continue;
+                        break;
+
+                        default:
+                        returns = YA_RESULT_APPEND_TRACE(result);
+                        goto on_err;
+                        
+                    }
+
+                } 
+                else 
+                {
+                    set_matched_indexes[set_matched_indexes_used++] = set_matched_index;
+                }
+            }
 
         }
 
         // Create a array of parsed arguments, fill first with the original and the rest with the "sets".
-        parsed_sets = malloc(sizeof(struct ya_cli_parsed_argument) * (set_matched_indexes_used+1));     
+        parsed_sets = malloc(sizeof(struct ya_cli_parsed_argument_st) * (set_matched_indexes_used+1));     
 
-        if(parsed_sets == nullptr)
-            return YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_MEMORY_ALLOCATION_FAILED);
+        if(parsed_sets == nullptr) {
+            returns = YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_MEMORY_ALLOCATION_FAILED);
+            goto on_err;
+        }
 
-        memcpy(parsed_sets, parsed, sizeof(struct ya_cli_parsed_argument));
+        memcpy(parsed_sets, parsed, sizeof(struct ya_cli_parsed_argument_st));
         free(parsed);
 
         for(size_t i = 0; i < set_matched_indexes_used; i++) {
@@ -722,18 +737,18 @@ on_err:
     if(raw_value) 
         sdsfree(raw_value);
 
-    return returns;
+    return YA_RESULT_APPEND_TRACE(returns);
 
 }
 
 [[nodiscard]]
-ya_result
+ya_cli_result_t
 ya_cli_parsed_arguments_from_strings_skip_unmatched(
     YA_IN const char ** i_strings,
     YA_IN size_t i_string_count,
-    YA_IN const struct ya_cli_argument *i_arguments,
+    YA_IN const struct ya_cli_argument_st *i_arguments,
     YA_IN size_t i_argument_count,
-    YA_OUT struct ya_cli_parsed_argument **o_parsed_arguments,
+    YA_OUT struct ya_cli_parsed_argument_st **o_parsed_arguments,
     YA_OUT size_t *o_parsed_argument_count
 ) {
 
@@ -748,13 +763,13 @@ ya_cli_parsed_arguments_from_strings_skip_unmatched(
     }
 
 
-    ya_cli_result returns = YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_UNSET_RESULT);
+    ya_cli_result_t returns = YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_UNSET_RESULT);
     size_t 
         parsed_argument_count         = 0,
         global_parsed_arguments_count = 0;
 
-    struct ya_cli_parsed_argument 
-        *global_parsed_arguments = malloc(sizeof(struct ya_cli_parsed_argument) * YA_CLI_ARGUMENT_PARSED_MAX_COUNT),
+    struct ya_cli_parsed_argument_st
+        *global_parsed_arguments = malloc(sizeof(struct ya_cli_parsed_argument_st) * YA_CLI_ARGUMENT_PARSED_MAX_COUNT),
         *parsed_arguments = nullptr;
     
     if(global_parsed_arguments == nullptr) 
@@ -766,23 +781,34 @@ ya_cli_parsed_arguments_from_strings_skip_unmatched(
         parsed_arguments = nullptr;
         parsed_argument_count = 0;
 
-        YA_RESULT_ON_ERR_EXT(
-            ya_cli_parsed_arguments_from_string(
-                string,
-                i_arguments,
-                i_argument_count,
-                &parsed_arguments,
-                &parsed_argument_count
-            ), 
-            result
-        ) {
-            if(YA_RESULT_GET_CODE(result) != YA_CLI_ERROR_CODE_VALUE_UNMATCHED_ARGUMENT) {
-                returns = result;
-                goto on_err;
-            }
-            YA_RESULT_CLEANUP(result);
-            goto not_found_main;
+        YA_RESULT_ON_ERR(ya_cli_parsed_arguments_from_string(
+            string,
+            i_arguments,
+            i_argument_count,
+            &parsed_arguments,
+            &parsed_argument_count
+        )) {
+            continue;
         }
+
+         
+
+        // YA_RESULT_ON_ERR_EXT(
+        //     ya_cli_parsed_arguments_from_string(
+        //         string,
+        //         i_arguments,
+        //         i_argument_count,
+        //         &parsed_arguments,
+        //         &parsed_argument_count
+        //     ), 
+        //     result
+        // ) {
+        //     // if(YA_RESULT_GET_CODE(result) != YA_CLI_ERROR_CODE_VALUE_UNMATCHED_ARGUMENT) {
+        //     //     returns = result;
+        //     //     goto on_err;
+        //     // }
+        //     goto not_found_main;
+        // }
 
         for(size_t j = 0; j < parsed_argument_count && global_parsed_arguments_count < YA_CLI_ARGUMENT_PARSED_MAX_COUNT; j++) {
 
@@ -799,10 +825,9 @@ ya_cli_parsed_arguments_from_strings_skip_unmatched(
                 result
             ) {
                 if(YA_RESULT_GET_CODE(result) != YA_CLI_ERROR_CODE_VALUE_UNMATCHED_ARGUMENT) {
-                    returns = result;
+                    returns = YA_RESULT_APPEND_TRACE(result);
                     goto on_err;
                 }
-                YA_RESULT_CLEANUP(result);
                 goto not_found_sets;
             }
 
@@ -812,7 +837,7 @@ ya_cli_parsed_arguments_from_strings_skip_unmatched(
             memcpy(
                 &(global_parsed_arguments[matched_index]), 
                 &(parsed_arguments[j]),
-                sizeof(struct ya_cli_parsed_argument)
+                sizeof(struct ya_cli_parsed_argument_st)
             );
 
             continue;
@@ -823,7 +848,7 @@ ya_cli_parsed_arguments_from_strings_skip_unmatched(
             memcpy(
                 &(global_parsed_arguments[global_parsed_arguments_count++]), 
                 &(parsed_arguments[j]),
-                sizeof(struct ya_cli_parsed_argument)
+                sizeof(struct ya_cli_parsed_argument_st)
             );            
             
             not_found_main: continue;

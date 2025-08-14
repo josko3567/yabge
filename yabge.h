@@ -12,7 +12,6 @@
 #include "module/common/ya_debug.h"
 #include "module/common/ya_io.h"
 #include "module/common/ya_log.h"
-#include "module/common/ya_errors.h"
 #include "module/common/ya_string.h"
 #include "module/common/ya_cli.h"
 
