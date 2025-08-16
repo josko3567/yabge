@@ -186,20 +186,22 @@ typedef struct ya_result_st {
 })
 
 #define YA_RESULT_APPEND_TRACE(result) ({ \
-    size_t __i; \
-    bool __found = false; \
-    for(__i = 0; __i < YA_RESULT_STACK_DEPTH; __i++) { \
-        if(result.on_err.trace[__i].function != nullptr) \
-            continue; \
-        __found = true; \
-        break; \
+    if(YA_RESULT_IS_ERR(result)) { \
+        size_t __i; \
+        bool __found = false; \
+        for(__i = 0; __i < YA_RESULT_STACK_DEPTH; __i++) { \
+            if(result.on_err.trace[__i].function != nullptr) \
+                continue; \
+            __found = true; \
+            break; \
+        } \
+        if(!__found) { \
+            result.on_err.trace_overflow = true; \
+        } \
+        result.on_err.trace[__i].function = __func__; \
+        result.on_err.trace[__i].file = __FILE__; \
+        result.on_err.trace[__i].line = __LINE__; \
     } \
-    if(!__found) { \
-        result.on_err.trace_overflow = true; \
-    } \
-    result.on_err.trace[__i].function = __func__; \
-    result.on_err.trace[__i].file = __FILE__; \
-    result.on_err.trace[__i].line = __LINE__; \
     result; \
 })
 

@@ -1,0 +1,232 @@
+/// ECS:
+/// First and foremost
+/// A entity is just and id
+/// The entity points to a item in the array that contains components.
+/// A system runs on top of these entities and components and does stuff (wow)
+///
+/// How our ECS will work is there will be three arrays.
+/// entity_component relations array, component id and data index array and component data array.
+/// 
+/// Entities when spawned will be placed inside the entity_component relations array.
+/// All of the components will be placed inside of the component id and data index array,
+/// the indexes will point to a pointer in the component data array.
+///
+/// Since this isn't c++, we got no classes and no objects. Therefore, we have to make
+/// our own "objects" but not really.
+/// We will register components that are defined in code, so we can figure out the max
+/// component data size so we can initialize the component data array.
+
+#pragma once
+#include <stdint.h>
+#include <limits.h>
+#include "../../common/ya_result.h"
+#include "../../common/ya_io.h"
+#include "../../common/ya_result.h"
+#include "../../xmva/ya_ecgen_template.h"
+
+YA_ECGEN_TEMPLATE(
+    ecs, ECS, 
+    MAX_ENTITIES_REACHED,
+    MAX_COMPONENTS_REACHED,
+    MAX_COMPONENTS_FOR_ENTITY_REACHED,
+    INVALID_ARGUMENT,
+    UNSET_RESULT,
+    NO_INITIALIZATION,
+    ALLOCATION_FAILED,
+    UNRESERVE_FAILED,
+    DUPLICATE_OR_NO_COMPONENT
+)
+
+#define YA_ECS_COMPONENT_YABGE_NAMESPACE "yabge"
+
+#define YA_ECS_COMPONENT_ID_WORD_BYTES (UINT64_WIDTH / 8)
+
+// / A typedef integer that can hold the entire id part inside of itself.
+#if   YA_ECS_COMPONENT_ID_WORD_BYTES == UINT8_WIDTH  / 8
+    typedef uint8_t ya_ecs_component_id_word_t;
+#elif YA_ECS_COMPONENT_ID_WORD_BYTES == UINT16_WIDTH / 8
+    typedef uint16_t ya_ecs_component_id_word_t;
+#elif YA_ECS_COMPONENT_ID_WORD_BYTES == UINT32_WIDTH / 8
+    typedef uint32_t ya_ecs_component_id_word_t;
+#elif YA_ECS_COMPONENT_ID_WORD_BYTES == UINT64_WIDTH / 8
+    typedef uint64_t ya_ecs_component_id_word_t;
+#else
+#error "YA_ECS_COMPONENT_ID_WORD_BYTES did not conform to a value if 2^n or it was bigger than 8."
+#endif
+
+
+#define YA_ECS_MAX_ENTITIES_ALLOWED 1023 // 1023 allows component_index to be int16_t
+#define YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED 32
+#define YA_ECS_MAX_COMPONENTS_ALLOWED \
+    (YA_ECS_MAX_ENTITIES_ALLOWED * YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED)
+
+#define YA_ECS_ENTITY_UNSET_VALUE          -1
+#define YA_ECS_COMPONENT_INDEX_UNSET_VALUE -1
+#define YA_ECS_COMMON_UNSET_VALUE           0
+
+
+/// The ECS entity type, its typedef is calculated from YA_ECS_MAX_ENTITIES_ALLOWED
+#if   YA_ECS_MAX_ENTITIES_ALLOWED <= INT8_MAX
+    typedef int8_t ya_ecs_entity_t;
+#elif YA_ECS_MAX_ENTITIES_ALLOWED <= INT16_MAX
+    typedef int16_t ya_ecs_entity_t;
+#elif YA_ECS_MAX_ENTITIES_ALLOWED <= INT32_MAX
+    typedef int32_t ya_ecs_entity_t;
+#elif YA_ECS_MAX_ENTITIES_ALLOWED <= INT64_MAX
+    typedef int64_t ya_ecs_entity_t;
+#else
+#error YA_ECS_MAX_ENTITIES_ALLOWED is to big! Cannot fit it within a signed integer.
+#endif
+
+/// The ECS Component index type, its typedef is calculated from YA_ECS_MAX_COMPONENTS_ALLOWED
+#if   YA_ECS_MAX_COMPONENTS_ALLOWED <= INT8_MAX
+    typedef int8_t ya_ecs_component_index_t;
+#elif YA_ECS_MAX_COMPONENTS_ALLOWED <= INT16_MAX
+    typedef int16_t ya_ecs_component_index_t;
+#elif YA_ECS_MAX_COMPONENTS_ALLOWED <= INT32_MAX
+    typedef int32_t ya_ecs_component_index_t;
+#elif YA_ECS_MAX_COMPONENTS_ALLOWED <= INT64_MAX
+    typedef int64_t ya_ecs_component_index_t;
+#else
+#error YA_ECS_MAX_COMPONENTS_ALLOWED is to big! Cannot fit it within a signed integer.
+#endif
+
+/// The ECS Component index type, its typedef is calculated from YA_ECS_MAX_COMPONENTS_ALLOWED
+#if   YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED <= INT8_MAX
+    typedef int8_t ya_ecs_component_per_entity_index_t;
+#elif YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED <= INT16_MAX
+    typedef int16_t ya_ecs_component_per_entity_index_t;
+#elif YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED <= INT32_MAX
+    typedef int32_t ya_ecs_component_per_entity_index_t;
+#elif YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED <= INT64_MAX
+    typedef int64_t ya_ecs_component_per_entity_index_t;
+#else
+#error YA_ECS_MAX_COMPONENTS_ALLOWED is to big! Cannot fit it within a signed integer.
+#endif
+
+// Universal ID type, a UID is gotten from ya_ecs_uid_reserver().
+// 0 is skipped, therefore 0 is always a invalid UID, or rather
+// more precisely a uninitialized UID.
+typedef uint32_t ya_ecs_uid_t;
+
+/// On initialization we set every value to 0, so id values should be three zeros.
+#define YA_ECS_COMPONENT_ID_WORD_EMPTY_VALUE 0
+
+/// A component, data points to a entry in the component data table.
+
+struct ya_ecs_entity_component_map_st {
+    ya_ecs_component_index_t            component_index[YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED];
+    ya_ecs_component_per_entity_index_t component_count; 
+};
+
+struct ya_ecs_component_registry_uid_st {
+    char *namespace;
+    char      *name;
+};
+
+struct ya_ecs_component_uid_st {
+    char namespace[YA_ECS_COMPONENT_ID_WORD_BYTES];
+    char      name[YA_ECS_COMPONENT_ID_WORD_BYTES];
+};
+
+struct ya_ecs_component_st {
+    ya_ecs_entity_t entity;
+    ya_ecs_uid_t inner_component_uid; // Inner quick UID we can use.
+    struct ya_ecs_component_uid_st component_uid; // Global UID we can use with Lua.
+};
+
+struct ya_ecs_component_registry_st {
+    size_t data_size;
+    ya_ecs_uid_t inner_component_registy_uid;
+    struct ya_ecs_component_registry_uid_st component_registry_uid;
+};
+
+typedef void* ya_ecs_component_data_t;
+
+/// Accepts only literals for namespace, creator and name and a
+/// structure name.
+
+#define YA_ECS_COMPONENT_REGISTER_VARIABLE( \
+    component_name \
+) \
+    struct ya_ecs_component_registry_st ya_ecs_component_ ## component_name ## _registration
+
+#define YA_ECS_COMPONENT_REGISTER_VARIABLE_EXTERN( \
+    component_name \
+) \
+    extern YA_ECS_COMPONENT_REGISTER_VARIABLE(component_name)
+
+#define YA_ECS_COMPONENT_REGISTER_FINALIZE( \
+    component_name,     \
+    _namespace,         \
+    _name,              \
+    _data_struct        \
+) \
+    static_assert( \
+        _namespace != nullptr && \
+        sizeof(_namespace) != 1 && \
+        sizeof(_namespace) <= YA_ECS_COMPONENT_ID_WORD_BYTES \
+        && \
+        _name != nullptr && \
+        sizeof(_name) != 1 && \
+        sizeof(_name) <= YA_ECS_COMPONENT_ID_WORD_BYTES \
+    ); \
+    ya_ecs_component_ ## component_name ## _registration = \
+        (struct ya_ecs_component_registry_st){ \
+            .inner_component_registy_uid = ya_ecs_uid_reserver(), \
+            .component_registry_uid = { \
+                .namespace = _namespace, \
+                .name      = _name \
+            }, \
+            .data_size = sizeof(_data_struct) \
+        }; \
+    ya_ecs_component_data_max_size(&(size_t){sizeof(_data_struct)})
+
+extern struct ya_ecs_entity_component_map_st 
+ya_ecs_entity_component_map[YA_ECS_MAX_ENTITIES_ALLOWED];
+
+extern struct ya_ecs_component_st 
+ya_ecs_component_array[YA_ECS_MAX_COMPONENTS_ALLOWED];
+
+// Initialized from ya_ecs_init() aka. ya_ecs_init_components();
+extern ya_ecs_component_data_t 
+ya_ecs_component_data_array;
+
+ya_ecs_uid_t
+ya_ecs_uid_reserver();
+
+ya_result_t
+ya_ecs_entity_spawn(
+    YA_IN struct ya_ecs_component_registry_st 
+        i_components[YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED],
+    YA_IN size_t i_components_count,
+    YA_OUT ya_ecs_entity_t *o0_entity
+);
+
+ya_result_t
+ya_ecs_entity_destroy(
+    YA_IN ya_ecs_entity_t i_entity
+);
+
+ya_result_t
+ya_ecs_component_spawn_for_entity(
+    YA_IN ya_ecs_entity_t i_entity,
+    YA_IN struct ya_ecs_component_registry_st i_component,
+    YA_OUT ya_ecs_component_index_t *o0_component_index
+);
+
+ya_result_t
+ya_ecs_component_destroy(
+    YA_IN ya_ecs_component_index_t i_component_index
+); 
+/// If i_size is not nullptr, it attempts to set the size and then return it.
+/// If the i_size was smaller than the previous max size, we don't set it and return
+/// max size.
+/// If its nullptr just returns max size.
+size_t
+ya_ecs_component_data_max_size(
+    YA_IN size_t *i_size
+);
+
+ya_result_t
+ya_ecs_init();
