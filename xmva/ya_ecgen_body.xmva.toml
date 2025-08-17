@@ -10,12 +10,12 @@ name       = "ERROR"      # Definition name
 parameters = ["message"]  # Macro function arguments
 expansion  = "static_assert(false, message)" # Definition body
 
-[[definition]] 
+[[definition]]
 key       = "emsg_unparity"
 name      = "ERROR_MESSAGE_UNPARITY"
 expansion = "\"@{prefix}: [Argument unparity]  Error code doesn't have its message pair.\""
 
-[[definition]] 
+[[definition]]
 key       = "emsg_no_args"
 name      = "ERROR_MESSAGE_NO_ARGS"
 expansion = "\"@{prefix}: [No members] No member was specified for this enum type.\""
@@ -30,7 +30,7 @@ raw = """
 #define __YA__TOSTRING(x) __YA__STRINGIFY(x)
 """
 # Theres also a section named key that accepts a vector of key name pair incase
-# you want to reference something inside of the preamble or outside of the file 
+# you want to reference something inside of the preamble or outside of the file
 # itself.
 # Or inside of the file, kinda like how we make macros for things we tend to
 # repeat inside of the code.
@@ -38,7 +38,7 @@ raw = """
 # is done before compiling, this is totaly legal.
 keys = [
     # Names can also have this structure, tags can remove automatic behavior like
-    # applying the prefix with "NO_PREFIX", but here we still apply it with a 
+    # applying the prefix with "NO_PREFIX", but here we still apply it with a
     # reference to @{prefix}
     {key = "to_str",        name = {tags = ["NO_PREFIX"], string = "__YA__TOSTRING"}},
     {key = "result",        name = {tags = ["NO_PREFIX"], string = "ya_ ## ${lowname} ## _result_t"}},
@@ -61,10 +61,10 @@ args = [
                                                 # with the key not @{}.
                                                 # Done cuz they can be only used in
                                                 # the repeat section while preamble
-                                                # and definition keys can be used 
+                                                # and definition keys can be used
                                                 # anywhere
     {varadict = 2} # No. of varadict arguments, we only accept multiples of this
-                   # number varadict arguments otherwise we return use fallbacks. 
+                   # number varadict arguments otherwise we return use fallbacks.
 ]
 
 
@@ -97,8 +97,17 @@ empty    = "@{emsg_print}(@{emsg_no_args});"
 
 [[generator]]
 preamble  = ""
-repeat    = "constexpr struct ya_result_code_st @{ec_var} = @{ec_body}; "
+repeat    = "const struct ya_result_code_st @{ec_var} = @{ec_body}; "
 postamble = ""
 [generator.fallbacks]
 unparity = "@{emsg_print}(@{emsg_unparity});"
 empty    = "@{emsg_print}(@{emsg_no_args});"
+
+
+# [[generator]]
+# preamble  = ""
+# repeat    = "void __ ## @{ec_var} ## __FORCEFUL_INCLUDER() { return (void) @{ec_var}; }"
+# postamble = ""
+# [generator.fallbacks]
+# unparity = "@{emsg_print}(@{emsg_unparity});"
+# empty    = "@{emsg_print}(@{emsg_no_args});"

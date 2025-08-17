@@ -1,0 +1,22 @@
+[
+  {
+    "label": "Build ECS Test",
+    "adapter": "CodeLLDB",
+    "program": "./bin/ecs_test",
+    "request": "launch",
+    "build": {
+      "command": "make",
+      "args": ["test", "-j8"]
+    }
+  },
+  {
+    "label": "Build LL Test",
+    "adapter": "CodeLLDB",
+    "program": "./bin/ll_test",
+    "request": "launch",
+    "build": {
+      "command": "make",
+      "args": ["test", "-j8"]
+    }
+  }
+]

@@ -1,6 +1,8 @@
 # Compiler and flags
 CC = clang
-CFLAGS = -Wall -Wextra -O2 -Ilib/sds -Itest --std=c2x -Wno-unused-parameter -Wno-unused-const-variable -g
+BASE_CFLAGS = -Wall -Wextra -Ilib/sds --std=c2x -Wno-unused-parameter -Wno-unused-const-variable
+CFLAGS_DEBUG = -g
+CFLAGS_RELEASE = -O3
 LDFLAGS = -L.
 LDLIBS = -lyabge
 
@@ -28,9 +30,19 @@ TEST_BINS = $(patsubst $(TEST_DIR)/%.c,$(BIN_DIR)/%,$(TEST_SRCS))
 # Library name
 LIB_NAME = libyabge.a
 
-.PHONY: all clean test
+.PHONY: all clean test debug release
 
-all: $(LIB_NAME)
+# Default build (release)
+all: release
+
+release: CFLAGS = $(BASE_CFLAGS) $(CFLAGS_RELEASE)
+release: $(LIB_NAME)
+
+debug: CFLAGS = $(BASE_CFLAGS) $(CFLAGS_DEBUG)
+debug: $(LIB_NAME)
+
+test: CFLAGS = $(BASE_CFLAGS) $(CFLAGS_DEBUG)
+test: $(TEST_BINS)
 
 # Create build and bin directories if they don't exist
 $(BUILD_DIR):
@@ -53,15 +65,7 @@ $(LIB_NAME): $(OBJS) $(SDS_OBJS)
 
 # Compile test executables (link against libyabge.a and SDL3)
 $(BIN_DIR)/%: $(TEST_DIR)/%.c $(LIB_NAME) | $(BIN_DIR)
-	$(CC) $(CFLAGS) $(SDL_CFLAGS) $< $(LDFLAGS) $(LDLIBS) $(SDL_LIBS) -o $@
-
-# Build and run tests
-test: $(TEST_BINS)
-# 	@echo "Running tests..."
-# 	@for test in $(TEST_BINS); do \
-# 		echo "Running $$test..."; \
-# 		$$test || exit 1; \
-# 	done
+	$(CC) $(CFLAGS) $(SDL_CFLAGS) $< $(LDFLAGS) $(SDL_LIBS) -Wl,--whole-archive $(LDLIBS) -Wl,--no-whole-archive  -o $@
 
 clean:
 	rm -rf $(BUILD_DIR) $(BIN_DIR) $(LIB_NAME)

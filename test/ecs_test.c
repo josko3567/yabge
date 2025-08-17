@@ -11,7 +11,7 @@ struct dup_component_data { int i, j, k, l, m, n, o, p, g, d, r; };
 struct pool_component_data { char hi; char pi; char *why; };
 
 int
-main() 
+main()
 {
 
     YA_ECS_COMPONENT_REGISTER_FINALIZE(
@@ -48,11 +48,19 @@ main()
 
     size_t count = sizeof(components) / sizeof(struct ya_ecs_component_registry_st);
 
-    ya_ecs_entity_t entity = 0;
-    result = ya_ecs_entity_spawn(components, count, &entity);
+    ya_ecs_entity_t entity[] = {0,0,0};
+    YA_RESULT_PRINTER(ya_ecs_entity_spawn(components, count, &entity[0]));
+    YA_RESULT_PRINTER(ya_ecs_entity_spawn(components, count, &entity[1]));
+    YA_RESULT_PRINTER(ya_ecs_entity_spawn(components, count, &entity[2]));
 
-    __auto_type x = ya_ecs_entity_component_map[entity].component_index[1];
-    YA_RESULT_PRINTER(ya_ecs_entity_destroy(entity));
+    // __auto_type x = ya_ecs_entity_component_map[entity].component_index[1];
+    // YA_RESULT_PRINTER(ya_ecs_entity_destroy(entity[2]));
+    YA_RESULT_PRINTER(ya_ecs_entity_destroy(entity[1]));
+    YA_RESULT_PRINTER(ya_ecs_entity_destroy(entity[0]));
+    printf("");
+    // YA_RESULT_PRINTER(ya_ecs_entity_destroy(entity[0]));
+
+
 
     // YA_RESULT_PRINTER(ya_ecs_component_destroy(x));
 
@@ -67,26 +75,26 @@ main()
     //     i++
     // ) {
     //     __auto_type component_index = ya_ecs_entity_component_map[entity].component_index[i];
-    //     printf("name & space: %s:%s\n", 
+    //     printf("name & space: %s:%s\n",
     //         ya_ecs_component_array[component_index].component_uid.name,
     //         ya_ecs_component_array[component_index].component_uid.namespace
     //     );
     //     __builtin_dump_struct(&ya_ecs_component_array[component_index], printf);
     //     if(
-    //         ya_ecs_component_array[component_index].inner_component_uid 
+    //         ya_ecs_component_array[component_index].inner_component_uid
     //             == ya_ecs_component_dup_component_registration.inner_component_registy_uid
     //     ) {
     //         size_t size = ya_ecs_component_data_max_size(nullptr);
-    //         __auto_type data = (struct dup_component_data*)(ya_ecs_component_data_array 
+    //         __auto_type data = (struct dup_component_data*)(ya_ecs_component_data_array
     //                     + (size*component_index));
     //         __builtin_dump_struct(data, printf);
     //     }
     //     else if(
-    //         ya_ecs_component_array[component_index].inner_component_uid 
+    //         ya_ecs_component_array[component_index].inner_component_uid
     //             == ya_ecs_component_kewl_component_registration.inner_component_registy_uid
     //     ) {
     //         size_t size = ya_ecs_component_data_max_size(nullptr);
-    //         __auto_type data = (struct kewl_component_data*)(ya_ecs_component_data_array 
+    //         __auto_type data = (struct kewl_component_data*)(ya_ecs_component_data_array
     //             + (size*component_index));
 
     //         data->i = 15;
