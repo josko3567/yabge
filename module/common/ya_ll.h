@@ -18,7 +18,7 @@
         _iter_next = _iter_next ? YA_LL_NEXT(_iter_next) : nullptr \
     )
 
-#define YA_LL_DEFINE( \
+#define YA_LL_DEFINE_TEMPLATE( \
     _name, \
     _data_structure \
 ) \
@@ -26,6 +26,35 @@ YA_LL_TYPE_NAME(_name) { \
     _data_structure data; \
     struct ya_ll_##_name##_st* next; \
 }; \
+YA_LL_TYPE_NAME(_name)* __ya_ll_##_name##_new(); \
+void __ya_ll_##_name##_delete(YA_LL_TYPE_NAME(_name)* node); \
+YA_LL_TYPE_NAME(_name)* ya_ll_##_name##_spawn_node(_data_structure data); \
+YA_LL_TYPE_NAME(_name)* ya_ll_##_name##_spawn_and_append_after_node( \
+    YA_LL_TYPE_NAME(_name) *node, \
+    _data_structure data \
+); \
+YA_LL_TYPE_NAME(_name)* ya_ll_##_name##_tail_from_head( \
+    YA_LL_TYPE_NAME(_name)* head \
+); \
+YA_LL_TYPE_NAME(_name)* ya_ll_##_name##_spawn_and_append_after_tail( \
+    YA_LL_TYPE_NAME(_name) *head, \
+    _data_structure data \
+); \
+YA_LL_TYPE_NAME(_name)* ya_ll_##_name##_destroy_node( \
+    YA_LL_TYPE_NAME(_name)* node, \
+    YA_LL_TYPE_NAME(_name)* prev \
+); \
+void ya_ll_##_name##_destroy_head( \
+    YA_LL_TYPE_NAME(_name)* head \
+); \
+void ya_ll_##_name##_destroy_list( \
+    YA_LL_TYPE_NAME(_name)** head \
+);
+
+#define YA_LL_DEFINE_BODY( \
+    _name, \
+    _data_structure \
+) \
 YA_LL_TYPE_NAME(_name)* __ya_ll_##_name##_new() { \
     return (YA_LL_TYPE_NAME(_name)*) calloc(1, sizeof(YA_LL_TYPE_NAME(_name))); \
 } \
@@ -94,6 +123,14 @@ void ya_ll_##_name##_destroy_list( \
     } \
     *head = nullptr; \
 }
+
+#define YA_LL_DEFINE_FULL( \
+    _name, \
+    _data_structure \
+) \
+YA_LL_DEFINE_TEMPLATE(_name, _data_structure) \
+YA_LL_DEFINE_BODY(_name, _data_structure) 
+
 
 
 // #define YA_LL_NEW(type)    (type)calloc(1, sizeof(type))

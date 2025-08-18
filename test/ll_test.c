@@ -8,7 +8,7 @@ struct my_data {
 
 };
 
-YA_LL_DEFINE(data, struct my_data);
+YA_LL_DEFINE_FULL(data, struct my_data);
 
 int main() {
 

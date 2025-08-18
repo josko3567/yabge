@@ -6,8 +6,11 @@ YA_ECS_COMPONENT_REGISTER_VARIABLE(kewl_component);
 YA_ECS_COMPONENT_REGISTER_VARIABLE(dup_component);
 YA_ECS_COMPONENT_REGISTER_VARIABLE(pool_component);
 
+/// LUA: Comp.
 struct kewl_component_data { int i, j, k; };
+/// LUA: Comp.
 struct dup_component_data { int i, j, k, l, m, n, o, p, g, d, r; };
+/// LUA: Comp.
 struct pool_component_data { char hi; char pi; char *why; };
 
 int
@@ -49,13 +52,24 @@ main()
     size_t count = sizeof(components) / sizeof(struct ya_ecs_component_registry_st);
 
     ya_ecs_entity_t entity[] = {0,0,0};
-    YA_RESULT_PRINTER(ya_ecs_entity_spawn(components, count, &entity[0]));
-    YA_RESULT_PRINTER(ya_ecs_entity_spawn(components, count, &entity[1]));
-    YA_RESULT_PRINTER(ya_ecs_entity_spawn(components, count, &entity[2]));
+    YA_RESULT_PRINTER(ya_ecs_entity_spawn(
+        components,
+        (void *[]){
+            &(struct kewl_component_data){.i = 1, .j = 2, .k = 3},
+            nullptr,
+            nullptr
+        },
+        count,
+        &entity[0]
+    ));
+    YA_RESULT_PRINTER(ya_ecs_entity_spawn(
+        components, (void *[]){nullptr, nullptr, nullptr}, count, &entity[1]));
+    YA_RESULT_PRINTER(ya_ecs_entity_spawn(
+        components, (void *[]){nullptr, nullptr, nullptr}, count, &entity[2]));
 
     // __auto_type x = ya_ecs_entity_component_map[entity].component_index[1];
     // YA_RESULT_PRINTER(ya_ecs_entity_destroy(entity[2]));
-    YA_RESULT_PRINTER(ya_ecs_entity_destroy(entity[1]));
+    YA_RESULT_PRINTER(ya_ecs_entity_destroy(entity[2]));
     YA_RESULT_PRINTER(ya_ecs_entity_destroy(entity[0]));
     printf("");
     // YA_RESULT_PRINTER(ya_ecs_entity_destroy(entity[0]));
