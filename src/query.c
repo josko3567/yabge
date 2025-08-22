@@ -8,6 +8,8 @@ YA_ECGEN_BODY(
         "A query of any kind has yielded no matches for the query parameters."
 )
 
+YA_LL_DEFINE_BODY(
+    entities_found, ya_ecs_entity_t);
 
 bool
 ya_ecs_entity_contains_component(
@@ -38,7 +40,7 @@ ya_query_state(
     }
     for(ya_ecs_state_index_t i = 0; i < YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED; i++)
     {
-        
+
     }
 
 }

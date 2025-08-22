@@ -931,9 +931,7 @@ ya_ecs_component_destroy_action_no_lock(
     {
         YA_LOG(
             YA_ECS_LOG_NAMESPACE_TRACE,
-            "Last index was destroyed, no data swap.",
-                (int64_t)last_component_index,
-                (int64_t)i_component_index
+            "Last index was destroyed, no data swap."
         );
     }
 

@@ -89,6 +89,17 @@ main(
         &entity[1]
     ));
 
+    struct ya_ll_entities_found_st *entities_found = ya_ll_entities_found_spawn_node(-1);
+    YA_RESULT_PRINTER(YA_QUERY_ENTITY(
+        entity,
+            ya_ecs_entity_contains_component(entity, ya_ecs_user_component_kewl_component_registration) &&
+            ya_ecs_entity_contains_component(entity, ya_ecs_user_component_pool_component_registration),
+        entities_found
+    ));
+    YA_LL_FOREACH(YA_LL_NEXT(entities_found), dummy) {
+        printf("Found: %d\n", YA_LL_DATA(dummy));
+    }
+
     // YA_QUERY_ENTITY(
     //     entity,
     //     (

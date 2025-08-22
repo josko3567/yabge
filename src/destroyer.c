@@ -22,7 +22,6 @@ ya_ecs_system_delayed_entity_destroyer_function()
         YA_LL_NEXT(ya_ecs_entity_destroy_queue),
         entity_node
     ) {
-        printf("%d\n", atomic_load(&ya_ecs_entity_array_filled));
         YA_RESULT_ON_ERR_EXT(
             ya_ecs_entity_destroy_action(YA_LL_DATA(entity_node)),
             result

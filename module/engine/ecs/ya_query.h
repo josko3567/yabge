@@ -1,5 +1,6 @@
 #pragma once
 #include "ya_ecs.h"
+#include "../../common/ya_errors.h"
 #include "../../common/ya_result.h"
 #include "../../xmva/ya_ecgen_template.h"
 
@@ -57,13 +58,12 @@ YA_LL_DEFINE_TEMPLATE(
     __i_lambda, \
     __io_entity_list_head \
 ) \
-    [[nodiscard]] \
     ({ \
         ya_result_t result = YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_ALLOCATION_FAILED); \
         if(__io_entity_list_head != nullptr) { \
-            if(ya_ecs_is_initialized()) { \
+            if(!ya_ecs_is_initialized()) { \
                 result = YA_ERR_CODE_ONLY( \
-                    YA_ECS_ERROR_CODE_ECS_UNINITIALIZED) \
+                    YA_ECS_ERROR_CODE_ECS_UNINITIALIZED); \
             } else { \
                 bool failed = false; \
                 ya_ecs_component_index_t found = 0; \
