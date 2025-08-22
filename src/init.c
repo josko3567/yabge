@@ -2,6 +2,7 @@
 #include "../module/common/ya_cli.h"
 #include "../module/xmva/ya_ecgen_body.h"
 #include "../module/common/ya_log.h"
+#include "../module/engine/ecs/ya_ecs.h"
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_main.h>
@@ -41,7 +42,7 @@ ya_init(
 
     YA_RESULT_ON_ERR_EXT(
         ya_cli_parsed_arguments_from_strings_skip_unmatched(
-            i_vargs, 
+            i_vargs,
             i_cargs,
             yabge_args,
             yabge_args_count,
@@ -49,20 +50,20 @@ ya_init(
             &argument_count
         ),
         result
-    ) {        
+    ) {
         return YA_RESULT_APPEND_TRACE(result);
     }
 
     bool  logging = false;
     char* logfile = nullptr;
 
-    for(size_t i = 0; i < argument_count; i++) 
+    for(size_t i = 0; i < argument_count; i++)
     {
         struct ya_cli_parsed_argument_st arg = arguments[i];
 
         if(YA_CLI_PARSED_ARGUMENT_MATCH(
-            arg, 
-            YA_CLI_ARGUMENT_ID_LOG, 
+            arg,
+            YA_CLI_ARGUMENT_ID_LOG,
             YA_CLI_ARGUMENT_SYMBOLS_YABGE
         )) {
             logging = true;
@@ -70,8 +71,8 @@ ya_init(
         }
 
         if(YA_CLI_PARSED_ARGUMENT_MATCH(
-            arg, 
-            YA_CLI_ARGUMENT_ID_LOGFILE, 
+            arg,
+            YA_CLI_ARGUMENT_ID_LOGFILE,
             YA_CLI_ARGUMENT_SYMBOLS_YABGE
         )) {
             if(arg.value.kind != YA_CLI_ARGUMENT_VALUE_KIND_STRING) {
@@ -80,7 +81,7 @@ ya_init(
 
             logfile = YA_CLI_ARGUMENT_VALUE_KIND_STRING_GET(arg.value.data);
             if(arg.value.data) free(arg.value.data);
-        }       
+        }
     }
 
     /********
@@ -91,8 +92,8 @@ ya_init(
         ya_log_init(logging, logfile),
         result
     ) {
-        
-        YA_LOG(YA_INIT_LOG_ERROR_NAMESPACE, 
+
+        YA_LOG(YA_INIT_LOG_ERROR_NAMESPACE,
             "ya_log_init() failed..."
         );
 
@@ -100,9 +101,9 @@ ya_init(
     }
 
     YA_LOG(
-        YA_INIT_LOG_INFO_NAMESPACE, 
+        YA_INIT_LOG_INFO_NAMESPACE,
         "Logging has been enabled, logfile if any is: `%s`", logfile ? logfile : "(none)"
-    );  
+    );
 
     if(logfile)
         free(logfile);
@@ -110,11 +111,11 @@ ya_init(
     /***************
      * yabge_context initiaization:
      ***/
-    
+
     if( SDL_Init( SDL_INIT_VIDEO ) == false )
     {
         YA_LOG(
-            YA_INIT_LOG_ERROR_NAMESPACE, 
+            YA_INIT_LOG_ERROR_NAMESPACE,
             "SDL_Init() failed... `%s`",
             SDL_GetError()
         );
@@ -127,18 +128,18 @@ ya_init(
     }
     else
     {
-        __auto_type yabge_context = ya_init_yabge_context(); 
-        yabge_context->sdl3.window_handle = SDL_CreateWindow( 
-            i_window_data.title, 
-            i_window_data.size.width, 
+        __auto_type yabge_context = ya_init_yabge_context();
+        yabge_context->sdl3.window_handle = SDL_CreateWindow(
+            i_window_data.title,
+            i_window_data.size.width,
             i_window_data.size.height,
             i_window_data.flags
-        ); 
+        );
 
-        if(yabge_context->sdl3.window_handle == nullptr) 
+        if(yabge_context->sdl3.window_handle == nullptr)
         {
             YA_LOG(
-                YA_INIT_LOG_ERROR_NAMESPACE, 
+                YA_INIT_LOG_ERROR_NAMESPACE,
                 "SDL_CreateWindow() failed... `%s`",
                 SDL_GetError()
             );
@@ -150,15 +151,15 @@ ya_init(
             );
         }
 
-        yabge_context->sdl3.screen_surface = SDL_GetWindowSurface( 
-            yabge_context->sdl3.window_handle 
+        yabge_context->sdl3.screen_surface = SDL_GetWindowSurface(
+            yabge_context->sdl3.window_handle
         );
 
         if(yabge_context->sdl3.screen_surface == nullptr)
         {
 
             YA_LOG(
-                YA_INIT_LOG_ERROR_NAMESPACE, 
+                YA_INIT_LOG_ERROR_NAMESPACE,
                 "SDL_GetWindowSurface() failed... `%s`",
                 SDL_GetError()
             );
@@ -173,10 +174,15 @@ ya_init(
     }
 
     /********
-     * ya_ecs initiaization: 
+     * ya_ecs initiaization:
      ***/
 
-    
+    YA_RESULT_ON_ERR_EXT(
+        ya_ecs_init(),
+        result
+    ) {
+        return YA_RESULT_APPEND_TRACE(result);
+    }
 
     YA_LOG(YA_INIT_LOG_INFO_NAMESPACE, "Initialization was successful!");
 

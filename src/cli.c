@@ -762,7 +762,6 @@ ya_cli_parsed_arguments_from_strings_skip_unmatched(
         return YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_INVALID_PARAMETER);
     }
 
-
     ya_cli_result_t returns = YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_UNSET_RESULT);
     size_t 
         parsed_argument_count         = 0,

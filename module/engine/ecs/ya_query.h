@@ -1,0 +1,115 @@
+#pragma once
+#include "ya_ecs.h"
+#include "../../common/ya_result.h"
+#include "../../xmva/ya_ecgen_template.h"
+
+YA_ECGEN_TEMPLATE(
+    query, QUERY,
+    QUERY_YIELDED_NO_MATCHES
+)
+
+
+/// I was thinking on how to query data but have the syntax not
+/// be a complete shithole AND very importantly have it be compatible
+/// with Lua aka. not have it be a macro. But then i thought,
+/// since we can't really port everything from C to Lua, i decided
+/// to create this.
+///
+/// Very simply put, in C this will work like this:
+/// ```
+/// YA_ECS_QUERY_ENTITY(
+///     entity,
+///     (
+///         ya_ecs_entity_contains_component(entity, component1) &&
+///         !ya_ecs_entity_contains_component(entity, component2)
+///     ),
+///     list_of_entities
+/// );
+/// Logic here...
+/// ```
+///
+/// But in Lua, you'll just have to do this.
+/// ```
+/// for(int entity = 0; entity < entity_array_filled; entity++)
+/// {
+///     if(
+///         ya_ecs_entity_contains_component(entity, component1) &&
+///         !ya_ecs_entity_contains_component(entity, component2)
+///     ) {
+///         Logic here...
+///     }
+///
+/// }
+/// ```
+/// This is literaly the best way to do this without making it needlessly complex.
+bool
+ya_ecs_entity_contains_component(
+    YA_IN ya_ecs_entity_t i_entity,
+    YA_IN struct ya_ecs_component_registration_st
+        i_component_registration
+);
+
+YA_LL_DEFINE_TEMPLATE(
+    entities_found, ya_ecs_entity_t);
+
+#define YA_QUERY_ENTITY( \
+    __i_entity, \
+    __i_lambda, \
+    __io_entity_list_head \
+) \
+    [[nodiscard]] \
+    ({ \
+        ya_result_t result = YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_ALLOCATION_FAILED); \
+        if(__io_entity_list_head != nullptr) { \
+            if(ya_ecs_is_initialized()) { \
+                result = YA_ERR_CODE_ONLY( \
+                    YA_ECS_ERROR_CODE_ECS_UNINITIALIZED) \
+            } else { \
+                bool failed = false; \
+                ya_ecs_component_index_t found = 0; \
+                for(ya_ecs_entity_t __i_entity = 0; __i_entity < ya_ecs_entity_array_filled; __i_entity++) { \
+                    if((__i_lambda) == true) { \
+                        if(ya_ll_entities_found_spawn_and_append_after_node( \
+                            __io_entity_list_head, \
+                            __i_entity \
+                        ) == nullptr) {\
+                            failed = true; \
+                            result = YA_ERR_CODE_ONLY( \
+                                YA_ECS_ERROR_CODE_ECS_UNINITIALIZED); \
+                            break; \
+                        } else { \
+                            found++; \
+                        }\
+                    } \
+                }\
+                if(!failed) { \
+                    result = YA_OK; \
+                } \
+                if(!found) { \
+                    result = YA_ERR_CODE_ONLY(YA_QUERY_ERROR_CODE_QUERY_YIELDED_NO_MATCHES); \
+                } \
+            } \
+        } \
+        result; \
+    })
+
+[[nodiscard]]
+ya_result_t
+ya_query_state(
+    YA_IN ya_ecs_object_type_uid_t i_state_type_uid,
+    YA_OUT ya_ecs_state_index_t *o_state_index
+);
+
+[[nodiscard]]
+ya_result_t
+ya_query_state_i64(
+    YA_IN ya_ecs_object_type_uid_t i_state_type_uid,
+    YA_OUT ya_ecs_state_value_i64_t *o_i64
+);
+
+[[nodiscard]]
+ya_result_t
+ya_query_state_f64(
+    YA_IN ya_ecs_object_type_uid_t i_state_type_uid,
+    YA_OUT ya_ecs_state_value_f64_t *o_f64
+);

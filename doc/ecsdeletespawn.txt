@@ -1,0 +1,24 @@
+ECS:
+    - Deleting entities and components should be done instantly w/o repacking/defragmenting
+      the entity/component array, instead we put it in a list of deleted entites/compom 
+      - Delete
+      - Erase data
+      - put in delete array
+      - ... later
+      - delete array is read
+      - all deleted indexes are filled with existing components/entities
+      - done.
+    - Flag for deleted,
+      - Delete
+      - NEW STEP: Raise deleted flag for entities/component
+      - Put delete array
+      - ... later
+      - erase data
+      - fill erased indexes with existing components/entities
+      - done.
+    Cons for new step:
+        - extra data??? (is 1 byte dawg but its gonna get padded)
+        - das bout it:
+    Pros:
+        - No rewrites yippee
+      

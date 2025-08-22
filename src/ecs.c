@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <inttypes.h>
-
+#include <stdbool.h>
 #include <SDL3/SDL_mutex.h>
 
 #include "../module/engine/ecs/ya_ecs.h"
@@ -14,6 +14,14 @@
 #include "../module/common/ya_errors.h"
 #include "../module/common/ya_ll.h"
 #include "../module/common/ya_debug.h"
+#include "../module/common/ya_log.h"
+
+#include "../module/engine/components/ya_destroyer.h"
+
+#define YA_ECS_LOG_NAMESPACE_INFO    "YA_ECS_INFO"
+#define YA_ECS_LOG_NAMESPACE_ERROR   "YA_ECS_ERROR"
+#define YA_ECS_LOG_NAMESPACE_WARNING "YA_ECS_WARNING"
+#define YA_ECS_LOG_NAMESPACE_TRACE   "YA_ECS_TRACE"
 
 YA_ECGEN_BODY(
     ecs, ECS,
@@ -26,6 +34,9 @@ YA_ECGEN_BODY(
     MAX_COMPONENTS_FOR_ENTITY_REACHED,
         "Component count for entity reached a size larger "
         "than or equal to YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED",
+    MAX_STATES_REACHED,
+        "States count for entity reached a size larger "
+        "than or equal to YA_ECS_MAX_STATES_ALLOWED",
     ECS_UNINITIALIZED,
         "ya_ecs_init() was not ran therefore a bunch of variables were not initialized.",
     DUPLICATE_OR_NO_COMPONENT,
@@ -41,22 +52,25 @@ YA_ECGEN_BODY(
 /**
  * ECS Spawner and Destroyer functionality.
  */
-ya_ecs_cuid_t
-ya_ecs_cuid_reserver()
+ya_ecs_object_type_uid_t
+ya_ecs_type_uid_reserver()
 {
-    static _Atomic ya_ecs_cuid_t value = 1;
+    static _Atomic ya_ecs_object_type_uid_t value = 1;
     return atomic_fetch_add(&value, 1);
 }
 
-struct ya_ecs_entity_component_map_st
-ya_ecs_entity_component_map[YA_ECS_MAX_ENTITIES_ALLOWED] = {YA_ECS_COMMON_UNSET_VALUE};
+struct ya_ecs_entity_entry_st
+ya_ecs_entity_array[YA_ECS_MAX_ENTITIES_ALLOWED] = {YA_ECS_COMMON_UNSET_VALUE};
 
-struct ya_ecs_component_st
+struct ya_ecs_component_entry_st
 ya_ecs_component_array[YA_ECS_MAX_COMPONENTS_ALLOWED] = {YA_ECS_COMMON_UNSET_VALUE};
 
 // Initialized from ya_ecs_init() aka. ya_ecs_init_components();
 ya_ecs_component_data_t
 ya_ecs_component_data_array = nullptr;
+
+struct ya_ecs_state_st
+ya_ecs_state_array[YA_ECS_MAX_STATES_ALLOWED] = {0};
 
 YA_LL_DEFINE_BODY(system_list, struct ya_ecs_system_st);
 
@@ -64,16 +78,27 @@ struct ya_ll_system_list_st *
 ya_ecs_system_levels[YA_ECS_MAX_SYSTEM_LEVELS] = {nullptr};
 
 SDL_Mutex *ya_ecs_spawning_destoying_rw_lock = nullptr;
-static _Atomic ya_ecs_entity_t ya_ecs_entity_component_map_filled = 0;
-static _Atomic ya_ecs_entity_t ya_ecs_component_and_component_data_array_filled = 0;
+_Atomic ya_ecs_entity_t ya_ecs_entity_array_filled = 0;
+_Atomic ya_ecs_component_index_t ya_ecs_component_and_component_data_array_filled = 0;
 
-struct ya_ll_entity_spawn_queue_data_st {
-    struct ya_ecs_component_registry_and_data_ast
-        component_registrations_and_data[YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED];
-    size_t components_count;
-};
+/**
+ * struct ya_ll_entity_spawn_queue_data_st {
+ *     struct ya_ecs_component_registry_and_data_ast
+ *      component_registrations_and_data[YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED];
+ *     size_t components_count;
+ * };
+ * YA_LL_DEFINE_FULL(entity_spawn_queue, struct ya_ll_entity_spawn_queue_data_st)
+ * struct ya_ll_entity_spawn_queue_st *ya_ecs_entity_spawn_queue = nullptr;
+ * struct ya_ll_component_spawn_queue_data_st {
+ *     ya_ecs_entity_t entity;
+ *     struct ya_ecs_component_registry_and_data_ast
+ *      component_registration_and_data;
+ * };
+ * YA_LL_DEFINE_FULL(component_spawn_queue, struct ya_ll_component_spawn_queue_data_st)
+ * struct ya_ll_component_spawn_queue_st *ya_ecs_component_spawn_queue = nullptr;
+ */
 
-YA_LL_DEFINE_FULL(entity_destroy_queue, ya_ecs_entity_t)
+YA_LL_DEFINE_BODY(entity_destroy_queue, ya_ecs_entity_t)
 /// NOTE: The destruction queue is sorted such that (next_node < current_node)
 /// w/o duplicates.
 ///
@@ -82,17 +107,7 @@ YA_LL_DEFINE_FULL(entity_destroy_queue, ya_ecs_entity_t)
 /// Head must be initialized with `ya_ecs_init()`.
 struct ya_ll_entity_destroy_queue_st *ya_ecs_entity_destroy_queue = nullptr;
 
-YA_LL_DEFINE_FULL(entity_spawn_queue, struct ya_ll_entity_spawn_queue_data_st)
-/// NOTE: Head is not up for deletion and must be initialized with `ya_ecs_init()`.
-struct ya_ll_entity_spawn_queue_st *ya_ecs_entity_spawn_queue = nullptr;
-
-struct ya_ll_component_spawn_queue_data_st {
-    ya_ecs_entity_t entity;
-    struct ya_ecs_component_registry_and_data_ast
-        component_registration_and_data;
-};
-
-YA_LL_DEFINE_FULL(component_destroy_queue, ya_ecs_component_index_t)
+YA_LL_DEFINE_BODY(component_destroy_queue, ya_ecs_component_index_t)
 /// NOTE: The destruction queue is sorted such that (next_node < current_node)
 /// w/o duplicates.
 ///
@@ -101,44 +116,36 @@ YA_LL_DEFINE_FULL(component_destroy_queue, ya_ecs_component_index_t)
 /// Head must be initialized with `ya_ecs_init()`.
 struct ya_ll_component_destroy_queue_st *ya_ecs_component_destroy_queue = nullptr;
 
-YA_LL_DEFINE_FULL(component_spawn_queue, struct ya_ll_component_spawn_queue_data_st)
-/// NOTE: Head is not up for deletion and must be initialized with `ya_ecs_init()`.
-struct ya_ll_component_spawn_queue_st *ya_ecs_component_spawn_queue = nullptr;
-
 /**
- * ECS Spawner and destroyer queue.
+ * Guid ty. shh.
  */
-
-[[nodiscard]]
-ya_result_t
-ya_ecs_entity_add_to_spawn_list(
-    YA_IN struct ya_ll_entity_spawn_queue_data_st i_data
+bool
+ya_ecs_cuid_is_equal(
+    YA_IN ya_ecs_object_type_uid_t i_1,
+    YA_IN ya_ecs_object_type_uid_t i_2
 ) {
-    assert(ya_ecs_is_initialized());
-    if(ya_ll_entity_spawn_queue_spawn_and_append_after_node(
-        ya_ecs_entity_spawn_queue,
-        i_data
-    ) == nullptr)
-    {
-        return YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_ALLOCATION_FAILED);
-    }
-    return YA_OK;
+    return i_1 == i_2;
 }
 
-[[nodiscard]]
-ya_result_t
-ya_ecs_component_add_to_spawn_list(
-    YA_IN struct ya_ll_component_spawn_queue_data_st i_data
+size_t
+ya_ecs_component_data_max_size(
+    YA_IN size_t *i_size
 ) {
-    assert(ya_ecs_is_initialized());
-    if(ya_ll_component_spawn_queue_spawn_and_append_after_node(
-        ya_ecs_component_spawn_queue,
-        i_data
-    ) == nullptr)
-    {
-        return YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_ALLOCATION_FAILED);
+    static size_t size = 1;
+
+    if(
+        i_size != nullptr &&
+        (*i_size) > size
+    ) {
+        YA_LOG(
+            YA_ECS_LOG_NAMESPACE_INFO,
+            "New max component size: %zu",
+            size
+        );
+        size = (*i_size);
     }
-    return YA_OK;
+
+    return size;
 }
 
 [[nodiscard]]
@@ -146,28 +153,60 @@ ya_result_t
 ya_ecs_entity_add_to_destroy_list(
     YA_IN ya_ecs_entity_t i_entity
 ) {
-    assert(ya_ecs_is_initialized());
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_TRACE,
+        "Attempting to add %ld to the destruction list.",
+        (int64_t)i_entity // If type changes the printer wont give us a warning
+    );
+
+    YA_DEBUG_ASSERT(ya_ecs_is_initialized()) {
+        return YA_ERR_CODE_ONLY(YA_ECS_ERROR_CODE_ECS_UNINITIALIZED);
+    }
+
     struct ya_ll_entity_destroy_queue_st
         *node = YA_LL_NEXT(ya_ecs_entity_destroy_queue),
         *prev = ya_ecs_entity_destroy_queue;
 
     YA_LL_FOREACH(node, dummy) {
-        ya_ecs_entity_t node_entity = YA_LL_DATA(node);
+        node = dummy;
         if(
             node == nullptr ||
-            node_entity <= i_entity
-        ) {
-            // Duplicate destruction requests are allowed due
-            // to the inherit unknown nature of user defined systems.
-            if(node_entity == i_entity)
-                return YA_OK;
-            ya_ll_entity_destroy_queue_spawn_and_append_after_node(
-                prev, i_entity
-            );
-            return YA_OK;
-        }
-        prev = node;
+            YA_LL_DATA(node) <= i_entity
+        ) {break;}
+        prev = dummy;
     }
+
+    // Duplicate destruction requests are allowed due
+    // to the inherit unknown nature of user defined systems.
+    if(
+        node != nullptr &&
+        YA_LL_DATA(node) == i_entity
+    ) {
+        YA_LOG(
+            YA_ECS_LOG_NAMESPACE_WARNING,
+            "Duplicate destruction request."
+        );
+        return YA_OK;
+    }
+
+    if(
+        ya_ll_entity_destroy_queue_spawn_and_append_after_node(
+            prev, i_entity
+        ) == nullptr
+    ) {
+        return YA_ERR_CODE(
+            YA_COMMON_ERROR_CODE_ALLOCATION_FAILED,
+                "Failed to allocate node for linked list",
+                "ya_ll_entity_destroy_queue_spawn_and_append_after_node returned a nullptr."
+        );
+    }
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_TRACE,
+        "Finished. Added %ld to the destruction list.",
+        (int64_t)i_entity
+    );
 
     return YA_OK;
 
@@ -178,28 +217,60 @@ ya_result_t
 ya_ecs_component_add_to_destroy_list(
     YA_IN ya_ecs_component_index_t i_component_index
 ) {
-    assert(ya_ecs_is_initialized());
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_TRACE,
+        "Attempting to add %ld to the destruction list.",
+        (int64_t)i_component_index // If type changes the printer wont give us a warning
+    );
+
+    YA_DEBUG_ASSERT(ya_ecs_is_initialized()) {
+        return YA_ERR_CODE_ONLY(YA_ECS_ERROR_CODE_ECS_UNINITIALIZED);
+    }
+
     struct ya_ll_component_destroy_queue_st
         *node = YA_LL_NEXT(ya_ecs_component_destroy_queue),
         *prev = ya_ecs_component_destroy_queue;
 
     YA_LL_FOREACH(node, dummy) {
-        ya_ecs_component_index_t node_component_index = YA_LL_DATA(node);
+        node = dummy;
         if(
             node == nullptr ||
-            node_component_index <= i_component_index
-        ) {
-            // Duplicate destruction requests are allowed due
-            // to the inherit unknown nature of user defined systems.
-            if(node_component_index == i_component_index)
-                return YA_OK;
-            ya_ll_component_destroy_queue_spawn_and_append_after_node(
-                prev, i_component_index
-            );
-            return YA_OK;
-        }
-        prev = node;
+            YA_LL_DATA(node) <= i_component_index
+        ) {break;}
+        prev = dummy;
     }
+
+    // Duplicate destruction requests are allowed due
+    // to the inherit unknown nature of user defined systems.
+    if(
+        node != nullptr &&
+        YA_LL_DATA(node) == i_component_index
+    ) {
+        YA_LOG(
+            YA_ECS_LOG_NAMESPACE_WARNING,
+            "Duplicate destruction request."
+        );
+        return YA_OK;
+    }
+
+    if(
+        ya_ll_component_destroy_queue_spawn_and_append_after_node(
+            prev, i_component_index
+        ) == nullptr
+    ) {
+        return YA_ERR_CODE(
+            YA_COMMON_ERROR_CODE_ALLOCATION_FAILED,
+            "Failed to allocate node for linked list",
+            "ya_ll_component_destroy_queue_spawn_and_append_after_node returned a nullptr."
+        );
+    }
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_TRACE,
+        "Finished. Added %ld to the destruction list.",
+        (int64_t)i_component_index
+    );
 
     return YA_OK;
 
@@ -207,103 +278,37 @@ ya_ecs_component_add_to_destroy_list(
 
 [[nodiscard]]
 ya_result_t
-ya_ecs_component_spawn_for_entity_on_start_of_frame(
-    YA_IN ya_ecs_entity_t i_entity,
-    YA_IN struct ya_ecs_component_registry_and_data_ast
-        i_component_registration_and_data
+ya_ecs_component_destroy_on_start_of_frame(
+    YA_IN ya_ecs_component_index_t i_component_index
 ) {
-    if(i_entity < 0 || i_entity > YA_ECS_MAX_ENTITIES_ALLOWED) {
-        return YA_ERR_CODE_FORMAT(
-            YA_COMMON_ERROR_CODE_INVALID_ARGUMENT_DATA,
-            "i_entity out of bounds",
-            "i_entity should be between 0 & YA_ECS_MAX_ENTITIES_ALLOWED, i_entity was %" PRId64,
-            (int64_t)i_entity
-        );
-    }
-    __auto_type queue_data = (struct ya_ll_component_spawn_queue_data_st){
-        .component_registration_and_data = i_component_registration_and_data,
-        .entity = i_entity
-    };
-    queue_data.component_registration_and_data.data = malloc(
-        i_component_registration_and_data.registration.data_size
-    );
-    if(queue_data.component_registration_and_data.data == nullptr) {
-        return YA_ERR_CODE_ONLY(
-            YA_COMMON_ERROR_CODE_ALLOCATION_FAILED
-        );
-    }
-    memcpy(
-        queue_data.component_registration_and_data.data,
-        i_component_registration_and_data.data,
-        i_component_registration_and_data.registration.data_size
-    );
-    ya_result_t result = ya_ecs_component_add_to_spawn_list(queue_data);
-    return YA_RESULT_APPEND_TRACE(result);
-}
 
-[[nodiscard]]
-ya_result_t
-ya_ecs_entity_spawn_on_start_of_frame(
-    YA_IN struct ya_ecs_component_registry_and_data_ast
-        i_component_registrations_and_data[YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED],
-    YA_IN size_t i_components_count
-) {
-    if(i_components_count > YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED) {
-        return YA_ERR_CODE(
-            YA_ECS_ERROR_CODE_MAX_COMPONENTS_FOR_ENTITY_REACHED,
-            "Too many components",
-            "i_components_count was bigger than YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED."
-        );
-    }
-    __auto_type queue_data = (struct ya_ll_entity_spawn_queue_data_st){
-        .component_registrations_and_data = {0},
-        .components_count = i_components_count
-    };
-    memcpy(
-        queue_data.component_registrations_and_data,
-        i_component_registrations_and_data,
-        sizeof(struct ya_ecs_component_registry_and_data_ast) * i_components_count
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Attempting to postpone %ld's destruction to the start of the next frame.",
+        (int64_t)i_component_index
     );
-    for(
-        ya_ecs_component_per_entity_index_t i = 0;
-        i < YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED;
-        i++
-    ) {
-        queue_data.component_registrations_and_data[i].data = malloc(
-            i_component_registrations_and_data[i].registration.data_size
-        );
-        if(queue_data.component_registrations_and_data[i].data == nullptr) {
-            return YA_ERR_CODE_ONLY(
-                YA_COMMON_ERROR_CODE_ALLOCATION_FAILED
-            );
-        }
-        memcpy(
-            queue_data.component_registrations_and_data[i].data,
-            i_component_registrations_and_data[i].data,
-            i_component_registrations_and_data[i].registration.data_size
-        );
-    }
-    ya_result_t result = ya_ecs_entity_add_to_spawn_list(queue_data);
-    return YA_RESULT_APPEND_TRACE(result);
-}
 
-[[nodiscard]]
-ya_result_t
-ya_ecs_component_destroy_for_entity_on_start_of_frame(
-    YA_IN ya_ecs_component_index_t i_entity
-) {
-    ya_ecs_entity_t entity_array_filled = atomic_load(
-        &ya_ecs_entity_component_map_filled
+    ya_ecs_entity_t component_array_filled = atomic_load(
+        &ya_ecs_component_and_component_data_array_filled
     );
-    if(i_entity < 0 || i_entity >= entity_array_filled) {
+
+    if(i_component_index < 0 || i_component_index >= component_array_filled) {
         return YA_ERR_CODE(
             YA_COMMON_ERROR_CODE_INVALID_ARGUMENT_DATA,
-            "i_entity was not within bounds",
-            "i_entity was either less than 0 or bigger than or equal to ya_ecs_entity_component_map_filled"
+            "i_component was not within bounds",
+                "i_component was either less than 0 or bigger than or equal "
+                "to ya_ecs_component_and_component_data_array_filled"
         );
     }
-    ya_result_t result = ya_ecs_entity_add_to_destroy_list(i_entity);
+
+    ya_ecs_component_array[i_component_index].flags.destroyed = true;
+    ya_result_t result = ya_ecs_component_add_to_destroy_list(i_component_index);
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_TRACE,
+        "Finished postponing destruction."
+    );
     return YA_RESULT_APPEND_TRACE(result);
+
 }
 
 [[nodiscard]]
@@ -311,33 +316,58 @@ ya_result_t
 ya_ecs_entity_destroy_on_start_of_frame(
     YA_IN ya_ecs_entity_t i_entity
 ) {
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Attempting to postpone %ld's destruction to the start of the next frame.",
+        (int64_t)i_entity
+    );
+
     ya_ecs_entity_t entity_array_filled = atomic_load(
-        &ya_ecs_entity_component_map_filled
+        &ya_ecs_entity_array_filled
     );
     if(i_entity < 0 || i_entity >= entity_array_filled) {
         return YA_ERR_CODE(
             YA_COMMON_ERROR_CODE_INVALID_ARGUMENT_DATA,
             "i_entity was not within bounds",
-            "i_entity was either less than 0 or bigger than or equal to ya_ecs_entity_component_map_filled"
+                "i_entity was either less than 0 or bigger than or equal "
+                "to ya_ecs_entity_component_map_filled"
         );
     }
+    ya_ecs_entity_array[i_entity].flags.destroyed = true;
     ya_result_t result = ya_ecs_entity_add_to_destroy_list(i_entity);
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_TRACE,
+        "Finished postponing destruction."
+    );
     return YA_RESULT_APPEND_TRACE(result);
-}`
+}
 
 /*** The actual destructors and spawners. */
 
 [[nodiscard]]
 ya_result_t
-ya_ecs_entity_component_map_aquire_index(
+ya_ecs_entity_array_aquire_index(
     YA_OUT ya_ecs_entity_t *o_entity
 ) {
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Attempting to aquire a new index for the entity array."
+    );
+
     if(o_entity == nullptr)
         return YA_ERR_CODE_ONLY(
             YA_COMMON_ERROR_CODE_INVALID_ARGUMENT_DATA);
 
     ya_ecs_entity_t current_fill = atomic_load(
-        &ya_ecs_entity_component_map_filled
+        &ya_ecs_entity_array_filled
+    );
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_TRACE,
+        "Current entity array fill is %ld.",
+        (int64_t)current_fill
     );
 
     do {
@@ -346,23 +376,40 @@ ya_ecs_entity_component_map_aquire_index(
                 YA_ECS_ERROR_CODE_MAX_ENTITIES_REACHED);
     } while (
         !atomic_compare_exchange_weak(
-            &ya_ecs_entity_component_map_filled,
+            &ya_ecs_entity_array_filled,
             &current_fill,
             current_fill + 1
         )
     );
 
-    *o_entity = current_fill; // -1 cuz its a index
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_TRACE,
+        "Finished. Aquired the index %ld for the entity array.",
+        (int64_t)current_fill
+    );
 
+    *o_entity = current_fill; // -1 cuz its a index
     return YA_OK;
 }
 
 [[nodiscard]]
 ya_result_t
-ya_ecs_entity_component_map_release_index() {
+ya_ecs_entity_array_release_index()
+{
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Releasing a index from the entity array."
+    );
 
     ya_ecs_entity_t current_fill = atomic_load(
-        &ya_ecs_entity_component_map_filled
+        &ya_ecs_entity_array_filled
+    );
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_TRACE,
+        "Current entity array fill is %ld.",
+        (int64_t)current_fill
     );
 
     do {
@@ -371,10 +418,15 @@ ya_ecs_entity_component_map_release_index() {
                 YA_ECS_ERROR_CODE_EXCESS_INDEX_RELEASES);
     } while (
         !atomic_compare_exchange_weak(
-            &ya_ecs_entity_component_map_filled,
+            &ya_ecs_entity_array_filled,
             &current_fill,
             current_fill - 1
         )
+    );
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_TRACE,
+        "Finished. Released the index from the entity array."
     );
 
     return YA_OK;
@@ -386,27 +438,44 @@ ya_ecs_component_and_component_data_array_aquire_index(
     YA_OUT ya_ecs_component_index_t *o_index
 ) {
 
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Attempting to aquire a new index for the component/component data array."
+    );
+
     if(o_index == nullptr)
         return YA_ERR_CODE_ONLY(
             YA_COMMON_ERROR_CODE_INVALID_ARGUMENT_DATA);
 
-    ya_ecs_component_index_t current = atomic_load(
+    ya_ecs_component_index_t current_fill = atomic_load(
         &ya_ecs_component_and_component_data_array_filled
     );
 
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_TRACE,
+        "Current component/component data array fill is %ld.",
+        (int64_t)current_fill
+    );
+
     do {
-        if (current >= YA_ECS_MAX_COMPONENTS_ALLOWED)
+        if (current_fill >= YA_ECS_MAX_COMPONENTS_ALLOWED)
             return YA_ERR_CODE_ONLY(
                 YA_ECS_ERROR_CODE_MAX_ENTITIES_REACHED);
     } while (
         !atomic_compare_exchange_weak(
             &ya_ecs_component_and_component_data_array_filled,
-            &current,
-            current + 1
+            &current_fill,
+            current_fill + 1
         )
     );
 
-    *o_index = current;
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_TRACE,
+        "Finished. Aquired the index: %ld for the entity array.",
+        (int64_t)current_fill
+    );
+
+    *o_index = current_fill;
 
     return YA_OK;
 }
@@ -415,9 +484,21 @@ ya_ecs_component_and_component_data_array_aquire_index(
 ya_result_t
 ya_ecs_component_and_component_data_array_release_index() {
 
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Releasing a index from the entity array."
+    );
+
     ya_ecs_component_index_t current_fill = atomic_load(
         &ya_ecs_component_and_component_data_array_filled
     );
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_TRACE,
+        "Current component/component data array fill is %ld.",
+        (int64_t)current_fill
+    );
+
 
     do {
         if (current_fill == 0)
@@ -431,17 +512,29 @@ ya_ecs_component_and_component_data_array_release_index() {
         )
     );
 
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_TRACE,
+        "Finished. Released the index from the component/component data array."
+    );
+
     return YA_OK;
 }
 
 [[nodiscard]]
 ya_result_t
-ya_ecs_component_spawn_for_entity_no_lock(
+ya_ecs_component_spawn_for_entity_action_no_lock(
     YA_IN ya_ecs_entity_t i_entity,
     YA_IN struct ya_ecs_component_registry_and_data_ast
         i_component_registration_and_data,
     YA_OUT ya_ecs_component_index_t *o0_component_index
 ) {
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Spawning component of type: %ld for entity: %ld.",
+        (int64_t)i_component_registration_and_data.registration.type_uid,
+        (int64_t)i_entity
+    );
 
     YA_DEBUG_ASSERT(
         i_entity >= 0 &&
@@ -450,7 +543,7 @@ ya_ecs_component_spawn_for_entity_no_lock(
         return YA_ERR_CODE_FORMAT(
             YA_COMMON_ERROR_CODE_INVALID_ARGUMENT_DATA,
             "i_entity out of bounds",
-            "i_entity should be between 0 & YA_ECS_MAX_ENTITIES_ALLOWED, i_entity was %" PRId64,
+            "i_entity should be between 0 & YA_ECS_MAX_ENTITIES_ALLOWED, i_entity was %ld",
             (int64_t)i_entity
         );
     }
@@ -459,6 +552,14 @@ ya_ecs_component_spawn_for_entity_no_lock(
         returns = YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_UNKNOWN);
     ya_ecs_component_index_t
         component_index = YA_ECS_COMPONENT_INDEX_UNSET_VALUE;
+
+    if(ya_ecs_entity_array[i_entity].component_count
+        >= YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED
+    ) {
+        returns = YA_ERR_CODE_ONLY(
+            YA_ECS_ERROR_CODE_MAX_COMPONENTS_FOR_ENTITY_REACHED);
+        goto on_err;
+    }
 
     YA_RESULT_ON_ERR_EXT(
         ya_ecs_component_and_component_data_array_aquire_index(
@@ -470,63 +571,54 @@ ya_ecs_component_spawn_for_entity_no_lock(
         goto on_err;
     }
 
-    if(ya_ecs_entity_component_map[i_entity].component_count
-        >= YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED
-    ) {
-        returns = YA_ERR_CODE_ONLY(
-            YA_ECS_ERROR_CODE_MAX_COMPONENTS_FOR_ENTITY_REACHED);
-        goto on_err;
-    }
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Copying data to aquired component index: %ld.",
+        (int64_t)component_index
+    );
 
     // We tie the entity from entity_component_map to the
     // component_index from the component_array and
     // vice versa.
 
-    ya_ecs_entity_component_map[i_entity].component_index[
-        ya_ecs_entity_component_map[i_entity].component_count
+    ya_ecs_entity_array[i_entity].component_index[
+        ya_ecs_entity_array[i_entity].component_count
     ] = component_index;
 
-    ya_ecs_entity_component_map[i_entity].component_count += 1;
+    ya_ecs_entity_array[i_entity].component_count += 1;
 
     ya_ecs_component_array[component_index].entity = i_entity;
 
-    // Copy component registration data over.
-
-    ya_ecs_component_array[component_index].inner_component_uid
-        = i_component_registration.inner_component_uid;
-
-    // Memcpy the global uid:
-
-    memcpy(
-        ya_ecs_component_array[component_index].global_component_uid.namespace,
-        i_component_registration.global_component_uid.namespace,
-        YA_ECS_COMPONENT_ID_WORD_BYTES
-    );
-
-    memcpy(
-        ya_ecs_component_array[component_index].global_component_uid.name,
-        i_component_registration.global_component_uid.name,
-        YA_ECS_COMPONENT_ID_WORD_BYTES
-    );
+    ya_ecs_component_array[component_index].type_uid
+        = i_component_registration_and_data.registration.type_uid;
 
     // Clear component data:
 
     size_t step = ya_ecs_component_data_max_size(nullptr);
 
-    if(i_data == nullptr)
+    if(i_component_registration_and_data.data == nullptr)
     {
+        YA_LOG(
+            YA_ECS_LOG_NAMESPACE_INFO,
+            "Data is nullptr, memset'ing data to %ld.",
+            (int64_t)YA_ECS_COMMON_UNSET_VALUE
+        );
         memset(
             (ya_ecs_component_data_array + (component_index * step)),
             YA_ECS_COMMON_UNSET_VALUE,
-            i_component_registration.data_size
+            i_component_registration_and_data.registration.data_size
         );
     }
     else
     {
+        YA_LOG(
+            YA_ECS_LOG_NAMESPACE_TRACE,
+            "Data is not nullptr, memcpy'ing it."
+        );
         memcpy(
             (ya_ecs_component_data_array + (component_index * step)),
-            i_data,
-            i_component_registration.data_size
+            i_component_registration_and_data.data,
+            i_component_registration_and_data.registration.data_size
         );
     }
 
@@ -542,31 +634,61 @@ on_err:
 
 [[nodiscard]]
 ya_result_t
-ya_ecs_component_spawn_for_entity(
+ya_ecs_component_spawn_for_entity_action(
     YA_IN ya_ecs_entity_t i_entity,
     YA_IN struct ya_ecs_component_registry_and_data_ast
-    i_component_registration_and_data,
+        i_component_registration_and_data,
     YA_OUT ya_ecs_component_index_t *o0_component_index
 ) {
-    assert(ya_ecs_is_initialized());
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Starting action to spawn entity %ld.",
+        (int64_t)i_entity
+    );
+
+    YA_DEBUG_ASSERT(ya_ecs_is_initialized())
+    {
+        return YA_ERR_CODE_ONLY(
+            YA_ECS_ERROR_CODE_ECS_UNINITIALIZED);
+    }
+
     SDL_LockMutex(ya_ecs_spawning_destoying_rw_lock);
-    __auto_type result = ya_ecs_component_spawn_for_entity_no_lock(
+    __auto_type result = ya_ecs_component_spawn_for_entity_action_no_lock(
         i_entity,
         i_component_registration_and_data,
         o0_component_index
     );
     SDL_UnlockMutex(ya_ecs_spawning_destoying_rw_lock);
+
     return YA_RESULT_APPEND_TRACE(result);
 }
 
 [[nodiscard]]
 ya_result_t
-ya_ecs_entity_spawn(
+ya_ecs_entity_spawn_action(
     YA_IN struct ya_ecs_component_registry_and_data_ast
         i_component_registration_and_data[YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED],
     YA_IN size_t i_components_count,
     YA_OUT ya_ecs_entity_t *o0_entity
 ) {
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Spawning entity with %ld component/s.",
+        (int64_t)i_components_count
+    );
+
+    YA_DEBUG_BLOCK {
+        for(size_t i = 0; i < i_components_count; i++) {
+            YA_LOG(
+                YA_ECS_LOG_NAMESPACE_TRACE,
+                "Entity will spawn component[%ld] of type_uid: %ld.",
+                (int64_t)i,
+                (int64_t)i_component_registration_and_data[i].registration.type_uid
+            );
+        }
+    }
 
     YA_DEBUG_ASSERT(ya_ecs_is_initialized()) {
         return YA_ERR_CODE_ONLY(YA_ECS_ERROR_CODE_ECS_UNINITIALIZED);
@@ -584,24 +706,37 @@ ya_ecs_entity_spawn(
         );
     }
 
-    ya_result_t returns = YA_ERR_CODE_ONLY(
-        YA_COMMON_ERROR_CODE_UNKNOWN);
-    ya_ecs_entity_t entity  = YA_ECS_ENTITY_UNSET_VALUE;
+    ya_result_t
+        returns = YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_UNKNOWN);
+    ya_ecs_entity_t
+        entity = YA_ECS_ENTITY_UNSET_VALUE;
 
     SDL_LockMutex(ya_ecs_spawning_destoying_rw_lock);
 
     YA_RESULT_ON_ERR_EXT(
-        ya_ecs_entity_component_map_aquire_index(&entity),
+        ya_ecs_entity_array_aquire_index(&entity),
         result
     ) {
         returns = YA_RESULT_APPEND_TRACE(result);
         goto on_err;
     }
 
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_TRACE,
+        "Spawing components and copying data to new aquired entity index: %ld.",
+        (int64_t)entity
+    );
+
     for(size_t i = 0; i < i_components_count; i++)
     {
+        YA_LOG(
+            YA_ECS_LOG_NAMESPACE_TRACE,
+            "Spawning component[%ld] of type_uid: %ld.",
+            (int64_t)i,
+            (int64_t)i_component_registration_and_data[i].registration.type_uid
+        );
         YA_RESULT_ON_ERR_EXT(
-            ya_ecs_component_spawn_for_entity_no_lock(
+            ya_ecs_component_spawn_for_entity_action_no_lock(
                 entity,
                 i_component_registration_and_data[i],
                 nullptr
@@ -626,9 +761,15 @@ on_err:
 
 [[nodiscard]]
 ya_result_t
-ya_ecs_component_destroy_no_lock(
+ya_ecs_component_destroy_action_no_lock(
     ya_ecs_component_index_t i_component_index
 ) {
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Destroying component at index: %ld.",
+        (int64_t)i_component_index
+    );
 
     YA_DEBUG_ASSERT(ya_ecs_is_initialized()) {
         return YA_ERR_CODE_ONLY(YA_ECS_ERROR_CODE_ECS_UNINITIALIZED);
@@ -647,9 +788,7 @@ ya_ecs_component_destroy_no_lock(
     }
 
     ya_ecs_component_index_t
-        array_filled = atomic_load(
-            &ya_ecs_component_and_component_data_array_filled
-        ),
+        array_filled = atomic_load(&ya_ecs_component_and_component_data_array_filled),
         last_component_index = array_filled - 1;
     size_t
         step = ya_ecs_component_data_max_size(nullptr);
@@ -661,6 +800,11 @@ ya_ecs_component_destroy_no_lock(
         return YA_RESULT_APPEND_TRACE(result);
     }
 
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_TRACE,
+        "Released a index from the component/component data array."
+    );
+
     __auto_type entity = ya_ecs_component_array[i_component_index].entity;
 
     ya_ecs_component_per_entity_index_t
@@ -668,24 +812,31 @@ ya_ecs_component_destroy_no_lock(
         indexes_filled = 0,
         deletions      = 0;
 
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_TRACE,
+        "Finding and removing the component from its related entity: %ld.",
+        (int64_t)entity
+    );
+
     for(
         ;
-        indexes_passed < ya_ecs_entity_component_map[entity].component_count;
+        indexes_passed < ya_ecs_entity_array[entity].component_count;
         indexes_passed++
     ) {
         if(
-            ya_ecs_entity_component_map[entity].component_index[indexes_passed]
+            ya_ecs_entity_array[entity].component_index[indexes_passed]
                 == i_component_index
         ) {
-            ya_ecs_entity_component_map[entity].component_index[indexes_filled]
+            ya_ecs_entity_array[entity].component_index[indexes_filled]
                 = YA_ECS_COMMON_UNSET_VALUE;
             deletions++;
             continue; // Continue if it matched.
         }
-        ya_ecs_entity_component_map[entity].component_index[indexes_filled]
-            = ya_ecs_entity_component_map[entity].component_index[indexes_passed];
+        ya_ecs_entity_array[entity].component_index[indexes_filled]
+            = ya_ecs_entity_array[entity].component_index[indexes_passed];
 
-        ya_ecs_entity_component_map[entity].component_index[indexes_passed]
+        ya_ecs_entity_array[entity].component_index[indexes_passed]
             = YA_ECS_COMPONENT_INDEX_UNSET_VALUE;
 
         indexes_filled++;
@@ -700,13 +851,28 @@ ya_ecs_component_destroy_no_lock(
         );
     }
 
-    ya_ecs_entity_component_map[entity].component_count -= 1;
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_TRACE,
+        "Removed the component from its related entity %ld.",
+        (int64_t)entity
+    );
+
+    ya_ecs_entity_array[entity].component_count -= 1;
 
     /// We destroy all entities with no componentes, since we can't query for them
     /// unless they are destroyed here they will just be extra unused memory.
-    if (ya_ecs_entity_component_map[entity].component_count == 0) {
+    if (
+        ya_ecs_entity_array[entity].component_count == 0 &&
+        ya_ecs_entity_array[entity].flags.destroyed == false
+    ) {
+        YA_LOG(
+            YA_ECS_LOG_NAMESPACE_TRACE,
+            "Deleting entity since entity %ld now contains no component.",
+            (int64_t)entity
+        );
+
         YA_RESULT_ON_ERR_EXT(
-            ya_ecs_entity_destroy_on_start_of_frame(entity),
+            ya_ecs_entity_destroy(entity),
             result
         ) {
             return YA_RESULT_APPEND_TRACE(result);
@@ -714,21 +880,28 @@ ya_ecs_component_destroy_no_lock(
     }
 
     // Copy over the last index...
-    if(i_component_index != last_component_index) {
+    if(i_component_index != last_component_index)
+    {
+        YA_LOG(
+            YA_ECS_LOG_NAMESPACE_TRACE,
+            "Swaping data from the last index to our current index: %ld -> %ld.",
+                (int64_t)last_component_index,
+                (int64_t)i_component_index
+        );
 
         __auto_type entity = ya_ecs_component_array[last_component_index].entity;
 
         bool updated = false;
         for(
             ya_ecs_component_per_entity_index_t i = 0;
-            i < ya_ecs_entity_component_map[entity].component_count;
+            i < ya_ecs_entity_array[entity].component_count;
             i++
         ) {
             if(
-                ya_ecs_entity_component_map[entity].component_index[i]
+                ya_ecs_entity_array[entity].component_index[i]
                     == last_component_index
             ) {
-                ya_ecs_entity_component_map[entity].component_index[i]
+                ya_ecs_entity_array[entity].component_index[i]
                     = i_component_index;
                 updated = true;
                 break;
@@ -745,22 +918,8 @@ ya_ecs_component_destroy_no_lock(
         ya_ecs_component_array[i_component_index].entity
             = ya_ecs_component_array[last_component_index].entity;
 
-        ya_ecs_component_array[i_component_index].inner_component_uid
-            = ya_ecs_component_array[last_component_index].inner_component_uid ;
-
-        memcpy(
-            ya_ecs_component_array[i_component_index]
-                .global_component_uid.namespace,
-            ya_ecs_component_array[last_component_index]
-                .global_component_uid.namespace,
-            YA_ECS_COMPONENT_ID_WORD_BYTES
-        );
-
-        memcpy(
-            ya_ecs_component_array[i_component_index].global_component_uid.name,
-            ya_ecs_component_array[last_component_index].global_component_uid.name,
-            YA_ECS_COMPONENT_ID_WORD_BYTES
-        );
+        ya_ecs_component_array[i_component_index].type_uid
+            = ya_ecs_component_array[last_component_index].type_uid ;
 
         memcpy(
             ya_ecs_component_data_array + (i_component_index*step),
@@ -768,29 +927,31 @@ ya_ecs_component_destroy_no_lock(
             step
         );
     }
+    else
+    {
+        YA_LOG(
+            YA_ECS_LOG_NAMESPACE_TRACE,
+            "Last index was destroyed, no data swap.",
+                (int64_t)last_component_index,
+                (int64_t)i_component_index
+        );
+    }
 
-    // Cleanup last index...
+    // Cleanup last index
 
-    ya_ecs_component_array[last_component_index].entity = YA_ECS_ENTITY_UNSET_VALUE;
-    ya_ecs_component_array[last_component_index].inner_component_uid = YA_ECS_COMMON_UNSET_VALUE;
-
-    memset(
-        ya_ecs_component_array[last_component_index].global_component_uid.namespace,
-        YA_ECS_COMMON_UNSET_VALUE,
-        YA_ECS_COMPONENT_ID_WORD_BYTES
-    );
-
-    memset(
-        ya_ecs_component_array[last_component_index].global_component_uid.name,
-        YA_ECS_COMMON_UNSET_VALUE,
-        YA_ECS_COMPONENT_ID_WORD_BYTES
-    );
-
-    memset(
-        ya_ecs_component_data_array + (last_component_index*step),
-        YA_ECS_COMMON_UNSET_VALUE,
-        step
-    );
+    YA_DEBUG_BLOCK {
+        YA_LOG(
+            YA_ECS_LOG_NAMESPACE_TRACE,
+            "Cleaning up the previous last index. (debug only)."
+        );
+        ya_ecs_component_array[last_component_index].entity   = YA_ECS_COMMON_UNSET_VALUE;
+        ya_ecs_component_array[last_component_index].type_uid = YA_ECS_COMMON_UNSET_VALUE;
+        memset(
+            ya_ecs_component_data_array + (last_component_index*step),
+            YA_ECS_COMMON_UNSET_VALUE,
+            step
+        );
+    }
 
     return YA_OK;
 }
@@ -798,20 +959,33 @@ ya_ecs_component_destroy_no_lock(
 
 [[nodiscard]]
 ya_result_t
-ya_ecs_component_destroy(
+ya_ecs_component_destroy_action(
     ya_ecs_component_index_t i_component_index
 ) {
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Starting action to destroy component %ld.",
+        (int64_t)i_component_index
+    );
+
     SDL_LockMutex(ya_ecs_spawning_destoying_rw_lock);
-    __auto_type result = ya_ecs_component_destroy_no_lock(i_component_index);
+    __auto_type result = ya_ecs_component_destroy_action_no_lock(i_component_index);
     SDL_UnlockMutex(ya_ecs_spawning_destoying_rw_lock);
     return YA_RESULT_APPEND_TRACE(result);
 }
 
 [[nodiscard]]
 ya_result_t
-ya_ecs_entity_destroy(
+ya_ecs_entity_destroy_action(
     ya_ecs_entity_t i_entity
 ) {
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Starting action to destroy entity %ld.",
+        (int64_t)i_entity
+    );
 
     YA_DEBUG_ASSERT(ya_ecs_is_initialized()) {
         return YA_ERR_CODE_ONLY(YA_ECS_ERROR_CODE_ECS_UNINITIALIZED);
@@ -821,7 +995,7 @@ ya_ecs_entity_destroy(
         returns = YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_UNKNOWN);
 
     ya_ecs_entity_t
-        map_filled  = atomic_load(&ya_ecs_entity_component_map_filled),
+        map_filled  = atomic_load(&ya_ecs_entity_array_filled),
         last_entity = map_filled - 1;
 
     YA_DEBUG_ASSERT(
@@ -838,10 +1012,10 @@ ya_ecs_entity_destroy(
 
     SDL_LockMutex(ya_ecs_spawning_destoying_rw_lock);
 
-    while(ya_ecs_entity_component_map[i_entity].component_count != 0) {
+    while(ya_ecs_entity_array[i_entity].component_count != 0) {
         YA_RESULT_ON_ERR_EXT(
-            ya_ecs_component_destroy_no_lock(
-                ya_ecs_entity_component_map[i_entity].component_index[0]
+            ya_ecs_component_destroy_action_no_lock(
+                ya_ecs_entity_array[i_entity].component_index[0]
             ),
             result
         ) {
@@ -851,7 +1025,7 @@ ya_ecs_entity_destroy(
     }
 
     YA_RESULT_ON_ERR_EXT(
-        ya_ecs_entity_component_map_release_index(),
+        ya_ecs_entity_array_release_index(),
         result
     ) {
         returns = YA_RESULT_APPEND_TRACE(result);
@@ -861,33 +1035,33 @@ ya_ecs_entity_destroy(
     if(i_entity != last_entity) {
 
         // Since memset arguments are __restrict the if statment isn't optional.
-        ya_ecs_entity_component_map[i_entity].component_count
-            = ya_ecs_entity_component_map[last_entity].component_count;
+        ya_ecs_entity_array[i_entity].component_count
+            = ya_ecs_entity_array[last_entity].component_count;
 
         memcpy(
-            ya_ecs_entity_component_map[i_entity].component_index,
-            ya_ecs_entity_component_map[last_entity].component_index,
-            sizeof(ya_ecs_entity_component_map[i_entity].component_index)
+            ya_ecs_entity_array[i_entity].component_index,
+            ya_ecs_entity_array[last_entity].component_index,
+            sizeof(ya_ecs_entity_array[i_entity].component_index)
         );
 
         for(
             ya_ecs_component_per_entity_index_t i = 0;
-            i < ya_ecs_entity_component_map[i_entity].component_count;
+            i < ya_ecs_entity_array[i_entity].component_count;
             i++
         ) {
             ya_ecs_component_array[
-                ya_ecs_entity_component_map[i_entity].component_index[i]
+                ya_ecs_entity_array[i_entity].component_index[i]
             ].entity = i_entity;
         }
     }
 
-    ya_ecs_entity_component_map[last_entity].component_count
+    ya_ecs_entity_array[last_entity].component_count
         = YA_ECS_COMMON_UNSET_VALUE;
 
     memset(
-        ya_ecs_entity_component_map[last_entity].component_index,
+        ya_ecs_entity_array[last_entity].component_index,
         YA_ECS_COMMON_UNSET_VALUE,
-        sizeof(ya_ecs_entity_component_map[last_entity].component_index)
+        sizeof(ya_ecs_entity_array[last_entity].component_index)
     );
 
     SDL_UnlockMutex(ya_ecs_spawning_destoying_rw_lock);
@@ -898,31 +1072,379 @@ on_err:
     return returns;
 }
 
+[[nodiscard]]
+ya_result_t
+ya_ecs_entity_spawn(
+    YA_IN struct ya_ecs_component_registry_and_data_ast
+        i_component_registration_and_data[YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED],
+    YA_IN size_t i_components_count,
+    YA_OUT ya_ecs_entity_t *o0_entity
+) {
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Starting action to spawn entity."
+    );
+
+    YA_DEBUG_ASSERT(
+        ya_ecs_is_initialized()
+    ) {
+        return YA_ERR_CODE_ONLY(YA_ECS_ERROR_CODE_ECS_UNINITIALIZED);
+    }
+    __auto_type result = ya_ecs_entity_spawn_action(
+        i_component_registration_and_data,
+        i_components_count,
+        o0_entity
+    );
+    return YA_RESULT_APPEND_TRACE(result);
+}
+
+[[nodiscard]]
+ya_result_t
+ya_ecs_entity_destroy(
+    YA_IN ya_ecs_entity_t i_entity
+) {
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Starting action to destroy entity."
+    );
+
+    YA_DEBUG_ASSERT(
+        ya_ecs_is_initialized()
+    ) {
+        return YA_ERR_CODE_ONLY(YA_ECS_ERROR_CODE_ECS_UNINITIALIZED);
+    }
+    __auto_type result = ya_ecs_entity_destroy_on_start_of_frame(
+        i_entity
+    );
+    return YA_RESULT_APPEND_TRACE(result);
+}
+
+[[nodiscard]]
+ya_result_t
+ya_ecs_component_spawn_for_entity(
+    YA_IN ya_ecs_entity_t i_entity,
+    YA_IN struct ya_ecs_component_registry_and_data_ast
+        i_component_registration_and_data,
+    YA_OUT ya_ecs_component_index_t *o0_component_index
+) {
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Starting action to spawn component."
+    );
+    YA_DEBUG_ASSERT(
+        ya_ecs_is_initialized()
+    ) {
+        return YA_ERR_CODE_ONLY(YA_ECS_ERROR_CODE_ECS_UNINITIALIZED);
+    }
+    __auto_type result = ya_ecs_component_spawn_for_entity_action(
+        i_entity,
+        i_component_registration_and_data,
+        o0_component_index
+    );
+    return YA_RESULT_APPEND_TRACE(result);
+}
+
+[[nodiscard]]
+ya_result_t
+ya_ecs_component_destroy(
+    YA_IN ya_ecs_component_index_t i_component
+) {
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Starting action to destroy component."
+    );
+    YA_DEBUG_ASSERT(
+        ya_ecs_is_initialized()
+    ) {
+        return YA_ERR_CODE_ONLY(YA_ECS_ERROR_CODE_ECS_UNINITIALIZED);
+    }
+    __auto_type result = ya_ecs_component_destroy_on_start_of_frame(
+        i_component
+    );
+    return YA_RESULT_APPEND_TRACE(result);
+}
+
 /***
  * System, system list, etc...
  ***/
 
-ya_ecs_true_system_level_index_t
+#define YA_ECS_USER_TO_TRUE_SYSTEM_LEVEL_INDEX_FAST( \
+    i_user_index \
+) \
+(YA_ECS_SYSTEM_INDEX_OFFSET + i_user_index)
+
+[[nodiscard]]
+ya_result_t
 ya_ecs_user_to_true_system_level_index(
-    ya_ecs_user_system_level_index_t index
+    YA_IN ya_ecs_user_system_level_index_t i_user_index,
+    YA_OUT ya_ecs_true_system_level_index_t *o_true_index
 ) {
-    assert(
-        index < YA_ECS_MAX_USER_DEFINED_SYSTEM_LEVELS
-    );
-    return YA_ECS_SYSTEM_INDEX_OFFSET + index;
+    YA_DEBUG_ASSERT(
+        i_user_index < YA_ECS_MAX_USER_DEFINED_SYSTEM_LEVELS &&
+        o_true_index != nullptr
+    ) {
+        return YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_INVALID_ARGUMENT_DATA);
+    }
+    *o_true_index = YA_ECS_USER_TO_TRUE_SYSTEM_LEVEL_INDEX_FAST(i_user_index);
+    return YA_OK;
 }
 
-ya_ecs_true_system_level_index_t
+#define YA_ECS_RELATIVE_TO_TRUE_SYSTEM_LEVEL_INDEX_FAST( \
+    i_relative_index \
+) ( \
+    i_relative_index < 0 ? \
+        (-i_relative_index) - 1 : \
+        YA_ECS_USER_TO_TRUE_SYSTEM_LEVEL_INDEX_FAST(i_relative_index) \
+)
+
+[[nodiscard]]
+ya_result_t
 ya_ecs_relative_to_true_system_level_index(
-    ya_ecs_system_level_index_t index
+    YA_IN ya_ecs_relative_system_level_index_t i_relative_index,
+    YA_OUT ya_ecs_true_system_level_index_t *o_true_index
 ) {
-    assert(
-        index >= -YA_ECS_MAX_ENGINE_DEFINED_SYSTEM_LEVELS &&
-        index <   YA_ECS_MAX_USER_DEFINED_SYSTEM_LEVELS
+    YA_DEBUG_ASSERT(
+        i_relative_index >= -YA_ECS_MAX_ENGINE_DEFINED_SYSTEM_LEVELS &&
+        i_relative_index <   YA_ECS_MAX_USER_DEFINED_SYSTEM_LEVELS &&
+        o_true_index != nullptr
+    ) {
+        return YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_INVALID_ARGUMENT_DATA);
+    }
+
+    *o_true_index = YA_ECS_RELATIVE_TO_TRUE_SYSTEM_LEVEL_INDEX_FAST(i_relative_index);
+    return YA_OK;
+}
+
+[[nodiscard]]
+ya_result_t
+ya_ecs_system_add_to_relative_level(
+    YA_IN struct ya_ecs_system_st i_system,
+    YA_IN ya_ecs_relative_system_level_index_t i_relative_level_index
+) {
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Adding system->type_uid: %ld to a engine level.",
+        (int64_t)i_system.type_uid
     );
-    return index < 0 ?
-        (-index) - 1 :
-        ya_ecs_user_to_true_system_level_index(index);
+
+    YA_DEBUG_ASSERT(
+        ya_ecs_is_initialized()
+    ) {
+        return YA_ERR_CODE_ONLY(YA_ECS_ERROR_CODE_ECS_UNINITIALIZED);
+    }
+
+    ya_ecs_true_system_level_index_t true_level_index = 0;
+    YA_RESULT_ON_ERR_EXT(
+        ya_ecs_relative_to_true_system_level_index(
+            i_relative_level_index,
+            &true_level_index
+        ),
+        result
+    ) {
+        return YA_RESULT_APPEND_TRACE(result);
+    }
+
+    if (
+        ya_ll_system_list_spawn_and_append_after_node(
+            ya_ecs_system_levels[true_level_index],
+            i_system
+        ) == nullptr
+    ) {
+        return YA_ERR_CODE_ONLY(
+            YA_COMMON_ERROR_CODE_ALLOCATION_FAILED);
+    }
+
+    return YA_OK;
+
+}
+
+[[nodiscard]]
+ya_result_t
+ya_ecs_system_add_to_user_level(
+    YA_IN struct ya_ecs_system_st i_system,
+    YA_IN ya_ecs_user_system_level_index_t i_user_level_index
+) {
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Adding system->type_uid: %ld to a user level.",
+        (int64_t)i_system.type_uid
+    );
+
+    YA_DEBUG_ASSERT(
+        ya_ecs_is_initialized()
+    ) {
+        return YA_ERR_CODE_ONLY(YA_ECS_ERROR_CODE_ECS_UNINITIALIZED);
+    }
+
+    ya_ecs_true_system_level_index_t true_level_index = 0;
+    YA_RESULT_ON_ERR_EXT(
+        ya_ecs_user_to_true_system_level_index(
+            i_user_level_index,
+            &true_level_index
+        ),
+        result
+    ) {
+        return YA_RESULT_APPEND_TRACE(result);
+    }
+
+    if (
+        ya_ll_system_list_spawn_and_append_after_node(
+            ya_ecs_system_levels[true_level_index],
+            i_system
+        ) == nullptr
+    ) {
+        return YA_ERR_CODE_ONLY(
+            YA_COMMON_ERROR_CODE_ALLOCATION_FAILED);
+    }
+
+    return YA_OK;
+
+}
+
+[[nodiscard]]
+ya_result_t
+ya_ecs_state_add(
+    YA_IN struct ya_ecs_state_st i_state
+) {
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Adding state of type %ld & type_uid %ld.",
+        (int64_t)i_state.type,
+        (int64_t)i_state.type_uid
+    );
+
+    for(ya_ecs_state_index_t i = 0; i < YA_ECS_MAX_STATES_ALLOWED; i++)
+    {
+        if(ya_ecs_state_array[i].type_uid == 0) {
+            memcpy(
+                &(ya_ecs_state_array[i]),
+                &i_state,
+                sizeof(struct ya_ecs_state_st)
+            );
+
+            return YA_OK;
+        }
+    }
+
+    return YA_ERR_CODE_ONLY(YA_ECS_ERROR_CODE_MAX_STATES_REACHED);
+
+}
+
+[[nodiscard]]
+ya_result_t
+ya_ecs_state_remove(
+    YA_IN struct ya_ecs_state_st i_state
+) {
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Removing state of type %ld & type_uid %ld.",
+        (int64_t)i_state.type,
+        (int64_t)i_state.type_uid
+    );
+
+    for(ya_ecs_state_index_t i = 0; i < YA_ECS_MAX_STATES_ALLOWED; i++)
+    {
+        if(ya_ecs_state_array[i].type_uid == i_state.type_uid) {
+            memset(
+                &(ya_ecs_state_array[i]),
+                YA_ECS_COMMON_UNSET_VALUE,
+                sizeof(struct ya_ecs_state_st)
+            );
+            return YA_OK;
+        }
+    }
+
+    return YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_INVALID_ARGUMENT_DATA);
+}
+
+
+ya_result_t
+ya_ecs_system_run_all_systems()
+{
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Running all systems..."
+    );
+    for(
+        ya_ecs_relative_system_level_index_t i = -1;
+        i >= -YA_ECS_MAX_ENGINE_DEFINED_SYSTEM_LEVELS;
+        i--
+    ) {
+
+        __auto_type
+            true_i = YA_ECS_RELATIVE_TO_TRUE_SYSTEM_LEVEL_INDEX_FAST(i);
+        ya_result_t
+            returns = YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_UNKNOWN);
+        bool
+            has_error = false;
+        // #pragma omp parallel for private(result) reduction(||:has_error)
+        YA_LL_FOREACH(
+            YA_LL_NEXT(ya_ecs_system_levels[true_i]),
+            system
+        ) {
+            YA_LOG(
+                YA_ECS_LOG_NAMESPACE_INFO,
+                "Running engine system of type_uid: %ld",
+                (int64_t)YA_LL_DATA(system).type_uid
+            );
+            YA_RESULT_ON_ERR_EXT(
+                YA_LL_DATA(system).function(),
+                result
+            ) {
+                {
+                    has_error = true;
+                    returns = YA_RESULT_APPEND_TRACE(result);
+                }
+            }
+        }
+        if (has_error) {
+            return returns;
+        }
+    }
+
+    for(
+        ya_ecs_relative_system_level_index_t i = 0;
+        i < -YA_ECS_MAX_USER_DEFINED_SYSTEM_LEVELS;
+        i++
+    ) {
+        __auto_type true_i = YA_ECS_RELATIVE_TO_TRUE_SYSTEM_LEVEL_INDEX_FAST(i);
+        ya_result_t
+            returns = YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_UNKNOWN);
+        bool
+            has_error = false;
+        // #pragma omp parallel for private(result) reduction(||:has_error)
+        YA_LL_FOREACH(
+            YA_LL_NEXT(ya_ecs_system_levels[true_i]),
+            system
+        ) {
+            YA_LOG(
+                YA_ECS_LOG_NAMESPACE_INFO,
+                "Running user system of type_uid %ld",
+                (int64_t)YA_LL_DATA(system).type_uid
+            );
+            YA_RESULT_ON_ERR_EXT(
+                YA_LL_DATA(system).function(),
+                result
+            ) {
+                #pragma omp critical
+                {
+                    has_error = true;
+                    returns = YA_RESULT_APPEND_TRACE(result);
+                }
+            }
+        }
+        if (has_error) {
+            return returns;
+        }
+    }
+
+    return YA_OK;
 }
 
 bool
@@ -932,8 +1454,8 @@ ya_ecs_is_initialized()
     return (
         ya_ecs_component_data_array       != nullptr &&
         ya_ecs_spawning_destoying_rw_lock != nullptr &&
-        ya_ecs_entity_spawn_queue         != nullptr &&
         ya_ecs_entity_destroy_queue       != nullptr &&
+        ya_ecs_component_destroy_queue    != nullptr &&
         ({
             ya_ecs_true_system_level_index_t ya_ecs_levels_initialized = 0;
             for(
@@ -952,8 +1474,8 @@ ya_ecs_is_partialy_initialized()
     return (
         ya_ecs_component_data_array       != nullptr ||
         ya_ecs_spawning_destoying_rw_lock != nullptr ||
-        ya_ecs_entity_spawn_queue         != nullptr ||
         ya_ecs_entity_destroy_queue       != nullptr ||
+        ya_ecs_component_destroy_queue    != nullptr ||
         ({
             ya_ecs_true_system_level_index_t ya_ecs_levels_initialized = 0;
             for(
@@ -982,6 +1504,11 @@ ya_ecs_init()
         );
     }
 
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Starting ECS initialization..."
+    );
+
     ya_ecs_spawning_destoying_rw_lock = SDL_CreateMutex();
 
     __auto_type size = ya_ecs_component_data_max_size(nullptr);
@@ -996,17 +1523,6 @@ ya_ecs_init()
         );
     }
 
-    ya_ecs_entity_spawn_queue = ya_ll_entity_spawn_queue_spawn_node((struct ya_ll_entity_spawn_queue_data_st){0});
-
-    if(ya_ecs_entity_spawn_queue == nullptr) {
-        return YA_ERR_CODE(
-            YA_COMMON_ERROR_CODE_ALLOCATION_FAILED,
-            "ya_ecs_entity_spawn_queue was not initialized.",
-                "ya_ll_entity_spawn_queue_spawn_node() returned a nullptr "
-                "when attempting to initialize ya_ecs_entity_spawn_queue."
-        );
-    }
-
     ya_ecs_entity_destroy_queue = ya_ll_entity_destroy_queue_spawn_node(YA_ECS_ENTITY_UNSET_VALUE);
 
     if(ya_ecs_entity_destroy_queue == nullptr) {
@@ -1015,17 +1531,6 @@ ya_ecs_init()
             "ya_ecs_entity_destroy_queue was not initialized.",
                 "ya_ll_entity_destroy_queue_spawn_node() returned a nullptr "
                 "when attempting to initialize ya_ecs_entity_destroy_queue."
-        );
-    }
-
-    ya_ecs_component_spawn_queue = ya_ll_component_spawn_queue_spawn_node((struct ya_ll_component_spawn_queue_data_st){0});
-
-    if(ya_ecs_component_spawn_queue == nullptr) {
-        return YA_ERR_CODE(
-            YA_COMMON_ERROR_CODE_ALLOCATION_FAILED,
-            "ya_ecs_component_spawn_queue was not initialized.",
-                "ya_ll_component_spawn_queue_spawn_node() returned a nullptr "
-                "when attempting to initialize ya_ecs_component_spawn_queue."
         );
     }
 
@@ -1041,12 +1546,12 @@ ya_ecs_init()
     }
 
     for(
-        ya_ecs_system_level_index_t i = -YA_ECS_MAX_ENGINE_DEFINED_SYSTEM_LEVELS;
+        ya_ecs_relative_system_level_index_t i = -YA_ECS_MAX_ENGINE_DEFINED_SYSTEM_LEVELS;
         i < YA_ECS_MAX_USER_DEFINED_SYSTEM_LEVELS;
         i++
     ) {
 
-        __auto_type index = ya_ecs_relative_to_true_system_level_index(i);
+        __auto_type index = YA_ECS_RELATIVE_TO_TRUE_SYSTEM_LEVEL_INDEX_FAST(i);
         ya_ecs_system_levels[index] = ya_ll_system_list_spawn_node((struct ya_ecs_system_st) {0});
 
         if(ya_ecs_system_levels[index] == nullptr) {
@@ -1061,6 +1566,22 @@ ya_ecs_init()
 
     }
 
+    ya_result_t result = ya_ecs_post_init();
+    return YA_RESULT_APPEND_TRACE(result);
+
+}
+
+
+ya_result_t
+ya_ecs_post_init()
+{
+    YA_RESULT_ON_ERR_EXT(
+        ya_ecs_system_delayed_entity_destroyer_add(), result
+    ) {return YA_RESULT_APPEND_TRACE(result);}
+
+    YA_RESULT_ON_ERR_EXT(
+        ya_ecs_system_delayed_component_destroyer_add() ,result
+    ) {return YA_RESULT_APPEND_TRACE(result);}
 
     return YA_OK;
 }
