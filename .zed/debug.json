@@ -2,7 +2,8 @@
   {
     "label": "Build ECS Test",
     "adapter": "CodeLLDB",
-    "program": "./bin/ecs_test ~~log",
+    "program": "./bin/ecs_test",
+    "args": ["~~log"],
     "request": "launch",
     "build": {
       "command": "make",

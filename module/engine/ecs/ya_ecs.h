@@ -20,6 +20,7 @@
 #pragma once
 #include <stdint.h>
 #include <limits.h>
+#include <stdatomic.h>
 
 #include "../../common/ya_io.h"
 #include "../../common/ya_result.h"

@@ -2,6 +2,7 @@
 #include "../module/engine/ecs/ya_ecs.h"
 #include "../module/engine/ecs/ya_query.h"
 #include "../module/engine/ya_init.h"
+#include "../module/common/ya_log.h"
 #include <limits.h>
 
 ya_result_t
@@ -99,17 +100,6 @@ main(
     YA_LL_FOREACH(YA_LL_NEXT(entities_found), dummy) {
         printf("Found: %d\n", YA_LL_DATA(dummy));
     }
-
-    // YA_QUERY_ENTITY(
-    //     entity,
-    //     (
-    //         ya_ecs_entity_contains_component(
-    //             entity,
-    //             ya_ecs_user_component_dup_component_registration
-    //         );
-    //     )
-    // )
-
 
     YA_RESULT_PRINTER(ya_ecs_component_destroy(
         ya_ecs_entity_array[entity[0]].component_index[0]

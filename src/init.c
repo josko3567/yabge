@@ -7,9 +7,9 @@
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_main.h>
 
-#define YA_INIT_LOG_ERROR_NAMESPACE "YA_INIT_ERROR"
-#define YA_INIT_LOG_INFO_NAMESPACE  "YA_INIT_INFO"
-#define YA_INIT_LOG_TRACE_NAMESPACE "YA_INIT_TRACE"
+#define YA_INIT_LOG_NAMESPACE_ERROR "YA_INIT_ERROR"
+#define YA_INIT_LOG_NAMESPACE_INFO  "YA_INIT_INFO"
+#define YA_INIT_LOG_NAMESPACE_TRACE "YA_INIT_TRACE"
 
 YA_ECGEN_BODY(
     init, INIT,
@@ -92,16 +92,11 @@ ya_init(
         ya_log_init(logging, logfile),
         result
     ) {
-
-        YA_LOG(YA_INIT_LOG_ERROR_NAMESPACE,
-            "ya_log_init() failed..."
-        );
-
         return YA_RESULT_APPEND_TRACE(result);
     }
 
     YA_LOG(
-        YA_INIT_LOG_INFO_NAMESPACE,
+        YA_INIT_LOG_NAMESPACE_INFO,
         "Logging has been enabled, logfile if any is: `%s`", logfile ? logfile : "(none)"
     );
 
@@ -112,10 +107,15 @@ ya_init(
      * yabge_context initiaization:
      ***/
 
+     YA_LOG(
+         YA_INIT_LOG_NAMESPACE_TRACE,
+         "Initializing the yabge context..."
+     );
+
     if( SDL_Init( SDL_INIT_VIDEO ) == false )
     {
         YA_LOG(
-            YA_INIT_LOG_ERROR_NAMESPACE,
+            YA_INIT_LOG_NAMESPACE_TRACE,
             "SDL_Init() failed... `%s`",
             SDL_GetError()
         );
@@ -139,7 +139,7 @@ ya_init(
         if(yabge_context->sdl3.window_handle == nullptr)
         {
             YA_LOG(
-                YA_INIT_LOG_ERROR_NAMESPACE,
+                YA_INIT_LOG_NAMESPACE_TRACE,
                 "SDL_CreateWindow() failed... `%s`",
                 SDL_GetError()
             );
@@ -159,7 +159,7 @@ ya_init(
         {
 
             YA_LOG(
-                YA_INIT_LOG_ERROR_NAMESPACE,
+                YA_INIT_LOG_NAMESPACE_TRACE,
                 "SDL_GetWindowSurface() failed... `%s`",
                 SDL_GetError()
             );
@@ -173,9 +173,19 @@ ya_init(
         }
     }
 
+    YA_LOG(
+        YA_INIT_LOG_NAMESPACE_TRACE,
+        "Succsessfully initialized the yabge context!"
+    );
+
     /********
      * ya_ecs initiaization:
      ***/
+
+     YA_LOG(
+         YA_INIT_LOG_NAMESPACE_TRACE,
+         "Initializing ECS."
+     );
 
     YA_RESULT_ON_ERR_EXT(
         ya_ecs_init(),
@@ -184,7 +194,15 @@ ya_init(
         return YA_RESULT_APPEND_TRACE(result);
     }
 
-    YA_LOG(YA_INIT_LOG_INFO_NAMESPACE, "Initialization was successful!");
+    YA_LOG(
+        YA_INIT_LOG_NAMESPACE_TRACE,
+        "Succsessfully initialized ECS!"
+    );
+
+    YA_LOG(
+        YA_INIT_LOG_NAMESPACE_INFO,
+        "Initialization was successful!"
+    );
 
     return YA_OK;
 
@@ -192,6 +210,11 @@ ya_init(
 
 void
 ya_uninit() {
+
+    YA_LOG(
+        YA_INIT_LOG_NAMESPACE_INFO,
+        "Uninitializing yabge..."
+    );
 
     __auto_type context = ya_init_yabge_context();
     if(context->sdl3.window_handle)
@@ -201,5 +224,10 @@ ya_uninit() {
     context->sdl3.screen_surface = nullptr;
 
     SDL_Quit();
+
+    YA_LOG(
+        YA_INIT_LOG_NAMESPACE_INFO,
+        "Finisihed uninitializing yabge, goodbye!"
+    );
 
 }
