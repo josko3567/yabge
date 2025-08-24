@@ -2,6 +2,8 @@
 #include "../module/xmva/ya_ecgen_body.h"
 #include "../module/common/ya_debug.h"
 #include "../module/common/ya_log.h"
+#include <stdatomic.h>
+#include <SDL3/SDL_timer.h>
 
 YA_ECGEN_BODY(
     query, QUERY,
@@ -59,11 +61,13 @@ ya_query_state(
         i < YA_ECS_MAX_STATES_ALLOWED;
         i++
     ) {
+        // printf("[%ld] -> %ld == %ld\n", (int64_t)i, (int64_t)ya_ecs_state_array[i].type_uid, (int64_t)i_state.type_uid);
         if(
             ya_ecs_state_array[i].type_uid ==
                 i_state.type_uid
         ) {
             *o_state_index = i;
+            return YA_OK;
         }
     }
 
@@ -161,9 +165,9 @@ ya_query_state_save_i64(
 
     union ya_ecs_state_value_un
         desired  = (union ya_ecs_state_value_un){.i64 = i_i64},
-        expected = {0};
+        expected = atomic_load(value);
 
-   do {expected = desired;} while (
+    while (
         !atomic_compare_exchange_weak(
             value,
             &expected,
@@ -174,7 +178,7 @@ ya_query_state_save_i64(
    YA_LOG(
        YA_QUERY_LOG_NAMESPACE_TRACE,
            "Successfully changed value of state with type_uid: `%ld` to `%ld`!",
-               (int64_t)i_state.type_uid, atomic_load(value).i64);
+               (int64_t)i_state.type_uid, desired.i64);
 
     return YA_OK;
 
@@ -276,9 +280,9 @@ ya_query_state_save_f64(
 
     union ya_ecs_state_value_un
         desired  = (union ya_ecs_state_value_un){.f64 = i_f64},
-        expected = {0};
+        expected = atomic_load(value);
 
-   do {expected = desired;} while (
+   while (
         !atomic_compare_exchange_weak(
             value,
             &expected,
@@ -289,7 +293,7 @@ ya_query_state_save_f64(
     YA_LOG(
         YA_QUERY_LOG_NAMESPACE_TRACE,
             "Successfully changed value of state with type_uid: `%ld` to `%lf`!",
-                (int64_t)i_state.type_uid, atomic_load(value).f64);
+                (int64_t)i_state.type_uid, desired.f64);
 
     return YA_OK;
 

@@ -79,8 +79,8 @@ YA_ECGEN_TEMPLATE(
 ////// engine levels.
 
 #define YA_ECS_MAX_ENGINE_DEFINED_SYSTEM_LEVELS \
-    YA_ECS_MAX_ENGINE_DEFINED_PREAMBLE_SYSTEM_LEVELS + \
-    YA_ECS_MAX_ENGINE_DEFINED_POSTAMBLE_SYSTEM_LEVELS
+    (YA_ECS_MAX_ENGINE_DEFINED_PREAMBLE_SYSTEM_LEVELS + \
+        YA_ECS_MAX_ENGINE_DEFINED_POSTAMBLE_SYSTEM_LEVELS)
 
 #define YA_ECS_ENGINE_PREAMBLE_SYSTEM_LEVELS_START (-1)
 
@@ -96,10 +96,10 @@ YA_ECGEN_TEMPLATE(
         (-YA_ECS_MAX_ENGINE_DEFINED_POSTAMBLE_SYSTEM_LEVELS))
 
 #define YA_ECS_ENGINE_PREAMBLE_SYSTEM_LEVEL_FROM_UINT(__i_between_0_n_MAX_PREAMBLE) \
-    YA_ECS_ENGINE_PREAMBLE_SYSTEM_LEVELS_START - __i_between_0_n_MAX_PREAMBLE
+   (YA_ECS_ENGINE_PREAMBLE_SYSTEM_LEVELS_START - __i_between_0_n_MAX_PREAMBLE)
 
 #define YA_ECS_ENGINE_POSTAMBLE_SYSTEM_LEVEL_FROM_UINT(__i_between_0_n_MAX_POSTAMBLE) \
-    YA_ECS_ENGINE_POSTAMBLE_SYSTEM_LEVELS_START - __i_between_0_n_MAX_POSTAMBLE
+    (YA_ECS_ENGINE_POSTAMBLE_SYSTEM_LEVELS_START - __i_between_0_n_MAX_POSTAMBLE)
 
 #define YA_ECS_MAX_COMPONENTS_ALLOWED \
     (YA_ECS_MAX_ENTITIES_ALLOWED * YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED)
@@ -108,7 +108,7 @@ YA_ECGEN_TEMPLATE(
 #define YA_ECS_MAX_SYSTEMS_ALLOWED \
     (YA_ECS_MAX_SYSTEM_LEVELS * YA_ECS_MAX_SYSTEMS_PER_LEVEL_ALLOWED)
 #define YA_ECS_SYSTEM_INDEX_OFFSET \
-    YA_ECS_MAX_ENGINE_DEFINED_SYSTEM_LEVELS
+    (YA_ECS_MAX_ENGINE_DEFINED_SYSTEM_LEVELS)
 
 #define YA_ECS_ENTITY_UNSET_VALUE          -1
 #define YA_ECS_COMPONENT_INDEX_UNSET_VALUE -1
@@ -519,16 +519,16 @@ struct ya_ecs_state_st {
 #define YA_ECS_STATE_REGISTRATION_VARIABLE_HEADER(__state_name) \
     extern YA_ECS_STATE_REGISTRATION_VARIABLE(__state_name)
 
-#define YA_ECS_STATE_REGISTRATION_FINALIZE(__state_name, __type) \
+#define YA_ECS_STATE_REGISTRATION_FINALIZE(__state_name, __type, __initial_value) \
     YA_ECS_STATE_REGISTRATION_NAME(__state_name) = (struct ya_ecs_state_st) { \
         .type = __type, \
         .type_uid = ya_ecs_type_uid_reserver() \
-    }
+    }; \
+    atomic_init(&YA_ECS_STATE_REGISTRATION_NAME(__state_name).value, __initial_value)
 
-#define YA_ECS_STATE_REGISTRATION_FINALIZE_AND_ADD(__state_name, __type) \
+#define YA_ECS_STATE_REGISTRATION_FINALIZE_AND_ADD(__state_name, __type, __initial_value) \
     ({ \
-        YA_ECS_STATE_REGISTRATION_FINALIZE(__state_name, __type); \
-        atomic_init(&YA_ECS_STATE_REGISTRATION_NAME(__state_name).value, (union ya_ecs_state_value_un){.i64 = 0}); \
+        YA_ECS_STATE_REGISTRATION_FINALIZE(__state_name, __type, __initial_value); \
         ya_ecs_state_add(YA_ECS_STATE_REGISTRATION_NAME(__state_name)); \
     })
 

@@ -1533,7 +1533,7 @@ ya_ecs_user_to_true_system_level_index(
     i_relative_index \
 ) ( \
     i_relative_index < 0 ? \
-        (-i_relative_index) - 1 : \
+        (-(i_relative_index)) - 1 : \
         YA_ECS_USER_TO_TRUE_SYSTEM_LEVEL_INDEX_FAST(i_relative_index) \
 )
 
@@ -1709,6 +1709,9 @@ ya_ecs_state_add(
                 &i_state,
                 sizeof(struct ya_ecs_state_st)
             );
+
+            __builtin_dump_struct(&(ya_ecs_state_array[i]), printf);
+            // ya_ecs_state_array[i].type = i_state
 
             YA_LOG(
                 YA_ECS_LOG_NAMESPACE_INFO,
@@ -2008,6 +2011,7 @@ ya_ecs_init()
     ) {
 
         __auto_type index = YA_ECS_RELATIVE_TO_TRUE_SYSTEM_LEVEL_INDEX_FAST(i);
+        // printf("%ld -> %ld\n", (int64_t)i, (int64_t)index);
         ya_ecs_system_levels[index] = ya_ll_system_list_spawn_node((struct ya_ecs_system_st) {0});
 
         if(ya_ecs_system_levels[index] == nullptr) {

@@ -110,14 +110,29 @@ ya_query_state(
 
 [[nodiscard]]
 ya_result_t
-ya_query_state_i64(
-    YA_IN ya_ecs_object_type_uid_t i_state_type_uid,
+ya_query_state_load_i64(
+    YA_IN struct ya_ecs_state_st i_state,
     YA_OUT ya_ecs_state_value_i64_t *o_i64
 );
 
 [[nodiscard]]
 ya_result_t
-ya_query_state_f64(
-    YA_IN ya_ecs_object_type_uid_t i_state_type_uid,
+ya_query_state_save_i64(
+    YA_IN struct ya_ecs_state_st i_state,
+    YA_IN ya_ecs_state_value_i64_t i_i64
+);
+
+[[nodiscard]]
+ya_result_t
+ya_query_state_load_f64(
+    YA_IN struct ya_ecs_state_st i_state,
     YA_OUT ya_ecs_state_value_f64_t *o_f64
+);
+
+
+[[nodiscard]]
+ya_result_t
+ya_query_state_save_f64(
+    YA_IN struct ya_ecs_state_st i_state,
+    YA_IN ya_ecs_state_value_f64_t i_f64
 );
