@@ -19,10 +19,6 @@
 
 #include "../module/engine/components/ya_destroyer.h"
 
-#define YA_ECS_LOG_NAMESPACE_INFO    "YA_ECS_INFO"
-#define YA_ECS_LOG_NAMESPACE_ERROR   "YA_ECS_ERROR"
-#define YA_ECS_LOG_NAMESPACE_WARNING "YA_ECS_WARNING"
-#define YA_ECS_LOG_NAMESPACE_TRACE   "YA_ECS_TRACE"
 
 YA_ECGEN_BODY(
     ecs, ECS,
@@ -81,23 +77,6 @@ ya_ecs_system_levels[YA_ECS_MAX_SYSTEM_LEVELS] = {nullptr};
 SDL_Mutex *ya_ecs_spawning_destoying_rw_lock = nullptr;
 _Atomic ya_ecs_entity_t ya_ecs_entity_array_filled = 0;
 _Atomic ya_ecs_component_index_t ya_ecs_component_and_component_data_array_filled = 0;
-
-/**
- * struct ya_ll_entity_spawn_queue_data_st {
- *     struct ya_ecs_component_registry_and_data_ast
- *      component_registrations_and_data[YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED];
- *     size_t components_count;
- * };
- * YA_LL_DEFINE_FULL(entity_spawn_queue, struct ya_ll_entity_spawn_queue_data_st)
- * struct ya_ll_entity_spawn_queue_st *ya_ecs_entity_spawn_queue = nullptr;
- * struct ya_ll_component_spawn_queue_data_st {
- *     ya_ecs_entity_t entity;
- *     struct ya_ecs_component_registry_and_data_ast
- *      component_registration_and_data;
- * };
- * YA_LL_DEFINE_FULL(component_spawn_queue, struct ya_ll_component_spawn_queue_data_st)
- * struct ya_ll_component_spawn_queue_st *ya_ecs_component_spawn_queue = nullptr;
- */
 
 YA_LL_DEFINE_BODY(entity_destroy_queue, ya_ecs_entity_t)
 /// NOTE: The destruction queue is sorted such that (next_node < current_node)
@@ -1804,26 +1783,27 @@ ya_ecs_system_run_all_systems()
         "Running all added systems."
     );
 
+    /// Run preamble engine systems.
     for(
-        ya_ecs_relative_system_level_index_t i = -1;
-        i >= -YA_ECS_MAX_ENGINE_DEFINED_SYSTEM_LEVELS;
+        ya_ecs_relative_system_level_index_t i = YA_ECS_ENGINE_PREAMBLE_SYSTEM_LEVELS_START;
+        i >= YA_ECS_ENGINE_PREAMBLE_SYSTEM_LEVELS_END;
         i--
     ) {
-
         __auto_type
             true_i = YA_ECS_RELATIVE_TO_TRUE_SYSTEM_LEVEL_INDEX_FAST(i);
         ya_result_t
-            returns = YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_UNKNOWN);
+            returns = YA_ERR_CODE_ONLY(
+                YA_COMMON_ERROR_CODE_UNKNOWN);
         bool
             has_error = false;
-        // #pragma omp parallel for private(result) reduction(||:has_error)
+
         YA_LL_FOREACH(
             YA_LL_NEXT(ya_ecs_system_levels[true_i]),
             system
         ) {
             YA_LOG(
                 YA_ECS_LOG_NAMESPACE_INFO,
-                "Running engine system of type_uid: `%ld`, at relative level: `%ld`",
+                "Running preamble engine system of type_uid: `%ld`, at relative level: `%ld`",
                 (int64_t)YA_LL_DATA(system).type_uid,
                 (int64_t)i
             );
@@ -1842,17 +1822,20 @@ ya_ecs_system_run_all_systems()
         }
     }
 
+    /// Run user systems.
     for(
         ya_ecs_relative_system_level_index_t i = 0;
         i < -YA_ECS_MAX_USER_DEFINED_SYSTEM_LEVELS;
         i++
     ) {
-        __auto_type true_i = YA_ECS_RELATIVE_TO_TRUE_SYSTEM_LEVEL_INDEX_FAST(i);
+        __auto_type
+            true_i = YA_ECS_RELATIVE_TO_TRUE_SYSTEM_LEVEL_INDEX_FAST(i);
         ya_result_t
-            returns = YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_UNKNOWN);
+            returns = YA_ERR_CODE_ONLY(
+                YA_COMMON_ERROR_CODE_UNKNOWN);
         bool
             has_error = false;
-        // #pragma omp parallel for private(result) reduction(||:has_error)
+
         YA_LL_FOREACH(
             YA_LL_NEXT(ya_ecs_system_levels[true_i]),
             system
@@ -1860,6 +1843,45 @@ ya_ecs_system_run_all_systems()
             YA_LOG(
                 YA_ECS_LOG_NAMESPACE_INFO,
                 "Running user system of type_uid: `%ld`, at relative level: `%ld`",
+                (int64_t)YA_LL_DATA(system).type_uid,
+                (int64_t)i
+            );
+            YA_RESULT_ON_ERR_EXT(
+                YA_LL_DATA(system).function(),
+                result
+            ) {
+                {
+                    has_error = true;
+                    returns = YA_RESULT_APPEND_TRACE(result);
+                }
+            }
+        }
+        if (has_error) {
+            return returns;
+        }
+    }
+
+    /// Run postamble engine systems.
+    for(
+        ya_ecs_relative_system_level_index_t i = YA_ECS_ENGINE_POSTAMBLE_SYSTEM_LEVELS_START;
+        i >= YA_ECS_ENGINE_POSTAMBLE_SYSTEM_LEVELS_END;
+        i--
+    ) {
+        __auto_type
+            true_i = YA_ECS_RELATIVE_TO_TRUE_SYSTEM_LEVEL_INDEX_FAST(i);
+        ya_result_t
+            returns = YA_ERR_CODE_ONLY(
+                YA_COMMON_ERROR_CODE_UNKNOWN);
+        bool
+            has_error = false;
+
+        YA_LL_FOREACH(
+            YA_LL_NEXT(ya_ecs_system_levels[true_i]),
+            system
+        ) {
+            YA_LOG(
+                YA_ECS_LOG_NAMESPACE_INFO,
+                "Running postamble engine system of type_uid: `%ld`, at relative level: `%ld`",
                 (int64_t)YA_LL_DATA(system).type_uid,
                 (int64_t)i
             );

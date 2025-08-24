@@ -11,19 +11,21 @@ void _ya_result_printer(
 
     } else {
 
+#if defined(YA_DEUBG_FAT_RESULT) && YA_DEUBG_FAT_RESULT == 1
+
         if(result.on_err.trace_overflow)
         {
             printf("Trace overflowed!\n");
         }
 
-        for(int i = 0; result.on_err.trace[i].function != nullptr; i++) 
+        for(int i = 0; result.on_err.trace[i].function != nullptr; i++)
         {
             __auto_type trace = result.on_err.trace[i];
-            printf("On line %zu, in file '%s', in function '%s'...\n", 
+            printf("On line %zu, in file '%s', in function '%s'...\n",
                 trace.line,
                 trace.file,
                 trace.function
-            );      
+            );
         }
 
         printf(
@@ -35,12 +37,28 @@ void _ya_result_printer(
             "\t\t`%s`\n"
             "\t}\n"
             "}\n"
-            , 
+            ,
             result.on_err.name,
             result.on_err.message,
             result.on_err.code.name_conversion_table[result.on_err.code.value],
             result.on_err.code.message_conversion_table[result.on_err.code.value]
         );
+
+#else
+
+    printf(
+        "(ya_result) {\n"
+        "\tkind    : YA_RESULT_ERR\n"
+        "\tcode    : %s {\n"
+        "\t\t`%s`\n"
+        "\t}\n"
+        "}\n"
+        ,
+        result.on_err.code.name_conversion_table[result.on_err.code.value],
+        result.on_err.code.message_conversion_table[result.on_err.code.value]
+    );
+
+#endif
 
     }
 

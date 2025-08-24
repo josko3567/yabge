@@ -1,12 +1,10 @@
 #include "../module/engine/ecs/ya_ecs.h"
-#include "../module/engine/components/ya_engine_levels.h"
+#include "../module/engine/ya_engine_levels.h"
 #include "../module/common/ya_result.h"
 #include "../module/common/ya_debug.h"
 #include "../module/common/ya_ll.h"
 #include <stdatomic.h>
 
-#define YA_ECS_SYSTEM_DELAYED_ENTITY_DESTROYER_NAME "etdst"
-#define YA_ECS_SYSTEM_DELAYED_COMPONENT_DESTROYER_NAME "cmdst"
 YA_ECS_ENGINE_SYSTEM_CREATE_VARIABLE(delayed_entity_destroyer);
 YA_ECS_ENGINE_SYSTEM_CREATE_VARIABLE(delayed_component_destroyer);
 

@@ -40,8 +40,10 @@ YA_ECGEN_TEMPLATE(
     EXCESS_ECS_INITIALIZATION
 )
 
-#define YA_ECS_SYSTEM_YABGE_NAMESPACE    "yabge:s"
-#define YA_ECS_COMPONENT_YABGE_NAMESPACE "yabge:c"
+#define YA_ECS_LOG_NAMESPACE_INFO    "YA_ECS_INFO"
+#define YA_ECS_LOG_NAMESPACE_ERROR   "YA_ECS_ERROR"
+#define YA_ECS_LOG_NAMESPACE_WARNING "YA_ECS_WARNING"
+#define YA_ECS_LOG_NAMESPACE_TRACE   "YA_ECS_TRACE"
 
 #define YA_ECS_GUID_WORD_BYTES (UINT64_WIDTH / 8)
 
@@ -61,11 +63,43 @@ YA_ECGEN_TEMPLATE(
 /** Customizable values. */
 #define YA_ECS_MAX_ENTITIES_ALLOWED              1023 // 1023 allows component_index to be int16_t
 #define YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED   32
-#define YA_ECS_MAX_ENGINE_DEFINED_SYSTEM_LEVELS    64 // Negative values in the relative level index.
 #define YA_ECS_MAX_USER_DEFINED_SYSTEM_LEVELS      64 // Positive values in the relative level index.
 #define YA_ECS_MAX_SYSTEMS_PER_LEVEL_ALLOWED      128
-#define YA_ECS_MAX_STATES_ALLOWED                 512
+#define YA_ECS_MAX_STATES_ALLOWED                  64
 /** Customizable values end. */
+
+#define YA_ECS_MAX_ENGINE_DEFINED_PREAMBLE_SYSTEM_LEVELS 32 // Negative values in the relative level index.
+                                                              // These run before the user systems
+#define YA_ECS_MAX_ENGINE_DEFINED_POSTAMBLE_SYSTEM_LEVELS 32 // These run after the user systems
+
+////// Preamble and postamble engine system levels
+////// ---
+//////
+////// Buncha macros to be able to find the proper
+////// engine levels.
+
+#define YA_ECS_MAX_ENGINE_DEFINED_SYSTEM_LEVELS \
+    YA_ECS_MAX_ENGINE_DEFINED_PREAMBLE_SYSTEM_LEVELS + \
+    YA_ECS_MAX_ENGINE_DEFINED_POSTAMBLE_SYSTEM_LEVELS
+
+#define YA_ECS_ENGINE_PREAMBLE_SYSTEM_LEVELS_START (-1)
+
+#define YA_ECS_ENGINE_PREAMBLE_SYSTEM_LEVELS_END \
+    (-YA_ECS_MAX_ENGINE_DEFINED_PREAMBLE_SYSTEM_LEVELS)
+
+#define YA_ECS_ENGINE_POSTAMBLE_SYSTEM_LEVELS_START \
+    ((YA_ECS_ENGINE_PREAMBLE_SYSTEM_LEVELS_END) + \
+        (YA_ECS_ENGINE_PREAMBLE_SYSTEM_LEVELS_START))
+
+#define YA_ECS_ENGINE_POSTAMBLE_SYSTEM_LEVELS_END \
+    (YA_ECS_ENGINE_PREAMBLE_SYSTEM_LEVELS_END + \
+        (-YA_ECS_MAX_ENGINE_DEFINED_POSTAMBLE_SYSTEM_LEVELS))
+
+#define YA_ECS_ENGINE_PREAMBLE_SYSTEM_LEVEL_FROM_UINT(__i_between_0_n_MAX_PREAMBLE) \
+    YA_ECS_ENGINE_PREAMBLE_SYSTEM_LEVELS_START - __i_between_0_n_MAX_PREAMBLE
+
+#define YA_ECS_ENGINE_POSTAMBLE_SYSTEM_LEVEL_FROM_UINT(__i_between_0_n_MAX_POSTAMBLE) \
+    YA_ECS_ENGINE_POSTAMBLE_SYSTEM_LEVELS_START - __i_between_0_n_MAX_POSTAMBLE
 
 #define YA_ECS_MAX_COMPONENTS_ALLOWED \
     (YA_ECS_MAX_ENTITIES_ALLOWED * YA_ECS_MAX_COMPONENTS_PER_ENTITY_ALLOWED)
@@ -119,26 +153,26 @@ YA_ECGEN_TEMPLATE(
 #error YA_ECS_MAX_COMPONENTS_ALLOWED is to big! Cannot fit it within a signed integer.
 #endif
 
-#if   YA_ECS_MAX_PREDEFINED_SYSTEM_LEVELS   <= -INT8_MIN \
-   && YA_ECS_MAX_USER_DEFINED_SYSTEM_LEVELS <=  INT8_MAX
+#if   YA_ECS_MAX_ENGINE_DEFINED_SYSTEM_LEVELS <= -INT8_MIN \
+   && YA_ECS_MAX_USER_DEFINED_SYSTEM_LEVELS   <=  INT8_MAX
    typedef int8_t  ya_ecs_relative_system_level_index_t;
    typedef uint8_t ya_ecs_user_system_level_index_t;
    typedef uint8_t ya_ecs_true_system_level_index_t;
 
-#elif YA_ECS_MAX_PREDEFINED_SYSTEM_LEVELS   <= -INT16_MIN \
-   && YA_ECS_MAX_USER_DEFINED_SYSTEM_LEVELS <=  INT16_MAX
+#elif YA_ECS_MAX_ENGINE_DEFINED_SYSTEM_LEVELS <= -INT16_MIN \
+   && YA_ECS_MAX_USER_DEFINED_SYSTEM_LEVELS   <=  INT16_MAX
    typedef int16_t  ya_ecs_relative_system_level_index_t;
    typedef uint16_t ya_ecs_user_system_level_index_t;
    typedef uint16_t ya_ecs_true_system_level_index_t;
 
-#elif YA_ECS_MAX_PREDEFINED_SYSTEM_LEVELS   <= -INT32_MIN \
-   && YA_ECS_MAX_USER_DEFINED_SYSTEM_LEVELS <=  INT32_MAX
+#elif YA_ECS_MAX_ENGINE_DEFINED_SYSTEM_LEVELS <= -INT32_MIN \
+   && YA_ECS_MAX_USER_DEFINED_SYSTEM_LEVELS   <=  INT32_MAX
     typedef int32_t  ya_ecs_relative_system_level_index_t;
     typedef uint32_t ya_ecs_user_system_level_index_t;
     typedef uint32_t ya_ecs_true_system_level_index_t;
 
-#elif YA_ECS_MAX_PREDEFINED_SYSTEM_LEVELS   <= -INT64_MIN \
-   && YA_ECS_MAX_USER_DEFINED_SYSTEM_LEVELS <=  INT64_MAX
+#elif YA_ECS_MAX_ENGINE_DEFINED_SYSTEM_LEVELS <= -INT64_MIN \
+   && YA_ECS_MAX_USER_DEFINED_SYSTEM_LEVELS   <=  INT64_MAX
     typedef int64_t  ya_ecs_relative_system_level_index_t;
     typedef uint64_t ya_ecs_user_system_level_index_t;
     typedef uint64_t ya_ecs_true_system_level_index_t;
@@ -297,7 +331,7 @@ typedef void* ya_ecs_component_data_t;
 #define YA_ECS_USER_COMPONENT_REGISTRATION_CREATE_VARIABLE(__component_name) \
     YA_ECS_ANY_COMPONENT_REGISTRATION_CREATE_VARIABLE(user, __component_name)
 
-#define YA_ECS_ENGINE_COMPONENT_REGISTRATION_CREATE_VARIABLE( component_name ) \
+#define YA_ECS_ENGINE_COMPONENT_REGISTRATION_CREATE_VARIABLE( __component_name ) \
     YA_ECS_ANY_COMPONENT_REGISTRATION_CREATE_VARIABLE(engine, __component_name)
 
 
@@ -440,16 +474,13 @@ YA_LL_DEFINE_TEMPLATE(system_list, struct ya_ecs_system_st);
     YA_ECS_ENGINE_SYSTEM_FINALIZE(__system_name, __function_pointer); \
     ya_ecs_system_add_to_relative_level( \
             YA_ECS_ANY_SYSTEM_CREATE_NAME(engine, __system_name), __relative_system_level); \
-    )}
+    })
 
 ////// State
 ////// ---
 //////
 ////// States are simple atomic data types that can be accessed from
-////// and any system thread safely.
-//////
-////// Access and modification behind every single state is checked
-////// by a mutex.
+////// and any component thread safe.
 
 enum ya_ecs_state_type_en {
     YA_ECS_STATE_TYPE_I64,
@@ -461,7 +492,7 @@ typedef double  ya_ecs_state_value_f64_t;
 
 union ya_ecs_state_value_un {
     ya_ecs_state_value_i64_t i64;
-    ya_ecs_state_value_f64_t  f64;
+    ya_ecs_state_value_f64_t f64;
 };
 
 struct ya_ecs_state_st {
@@ -513,6 +544,9 @@ struct ya_ecs_state_st {
 //////
 ////// This queue will be listed trough and have every object be destroyed
 ////// after all user systems run (aka. at the beginning of the next frame).
+//////
+////// The object.flags.destroyed flag will be set so that future queries ignore
+////// the object.
 
 YA_LL_DEFINE_TEMPLATE(entity_destroy_queue,    ya_ecs_entity_t)
 YA_LL_DEFINE_TEMPLATE(component_destroy_queue, ya_ecs_component_index_t);

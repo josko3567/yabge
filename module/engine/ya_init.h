@@ -4,6 +4,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
+#include "ecs/ya_ecs.h"
 #include "ya_types.h"
 #include "../common/ya_io.h"
 #include "../common/ya_result.h"
@@ -11,10 +12,11 @@
 
 YA_ECGEN_TEMPLATE(
     init, INIT,
-    ARGUMENT_PARSING_FAILED,  
+    ARGUMENT_PARSING_FAILED,
     LOGGING_INIT_FAILED,
     SDL3_FAILURE,
-    INVALID_ARGUMENTS
+    INVALID_ARGUMENTS,
+    YABGE_UNINITIALZIED
 )
 
 enum yabge_context_kind {
@@ -28,10 +30,10 @@ struct ya_yabge_context_st {
     enum yabge_context_kind kind;
     struct {
 
-        // SDL window handle... 
+        // SDL window handle...
         SDL_Window  *window_handle;
         // The surface contained by the window...
-        SDL_Surface *screen_surface;
+        SDL_Renderer *renderer;
 
     } sdl3;
 
@@ -39,20 +41,24 @@ struct ya_yabge_context_st {
 
 struct ya_window_data_ast {
     sds             title;
-    ya_rect_t        size;
+    ya_type_rect_t   size;
     SDL_WindowFlags flags;
 };
 
 struct ya_yabge_context_st *
 ya_init_yabge_context();
 
-[[nodiscard]] 
+[[nodiscard]]
 ya_result_t
 ya_init(
     YA_IN  const char *i_vargs[],
     YA_IN  size_t      i_cargs,
     YA_IN  struct ya_window_data_ast  i_window_data
 );
+
+bool
+ya_is_initialized();
+
 
 void
 ya_uninit();

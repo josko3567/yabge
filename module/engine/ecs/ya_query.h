@@ -6,9 +6,15 @@
 
 YA_ECGEN_TEMPLATE(
     query, QUERY,
-    QUERY_YIELDED_NO_MATCHES
+    QUERY_YIELDED_NO_MATCHES,
+    STATE_DOES_NOT_EXIST,
+    STATE_IS_OF_WRONG_TYPE
 )
 
+#define YA_QUERY_LOG_NAMESPACE_INFO    "YA_QUERY_INFO"
+#define YA_QUERY_LOG_NAMESPACE_ERROR   "YA_QUERY_ERROR"
+#define YA_QUERY_LOG_NAMESPACE_WARNING "YA_QUERY_WARNING"
+#define YA_QUERY_LOG_NAMESPACE_TRACE   "YA_QUERY_TRACE"
 
 /// I was thinking on how to query data but have the syntax not
 /// be a complete shithole AND very importantly have it be compatible
@@ -53,9 +59,10 @@ ya_ecs_entity_contains_component(
 YA_LL_DEFINE_TEMPLATE(
     entities_found, ya_ecs_entity_t);
 
+/// Ugly code to make sexy code
 #define YA_QUERY_ENTITY( \
-    __i_entity, \
-    __i_lambda, \
+    __VAR_entity, \
+    __EXPR_lambda__CAN_USE__entity, \
     __io_entity_list_head \
 ) \
     ({ \
@@ -67,11 +74,12 @@ YA_LL_DEFINE_TEMPLATE(
             } else { \
                 bool failed = false; \
                 ya_ecs_component_index_t found = 0; \
-                for(ya_ecs_entity_t __i_entity = 0; __i_entity < ya_ecs_entity_array_filled; __i_entity++) { \
-                    if((__i_lambda) == true) { \
+                for(ya_ecs_entity_t __VAR_entity = 0; __VAR_entity < ya_ecs_entity_array_filled; __VAR_entity++) { \
+                    if((__EXPR_lambda__CAN_USE__entity) == true && \
+                        ya_ecs_entity_array[__VAR_entity].flags.destroyed == false) { \
                         if(ya_ll_entities_found_spawn_and_append_after_node( \
                             __io_entity_list_head, \
-                            __i_entity \
+                            __VAR_entity \
                         ) == nullptr) {\
                             failed = true; \
                             result = YA_ERR_CODE_ONLY( \
@@ -96,7 +104,7 @@ YA_LL_DEFINE_TEMPLATE(
 [[nodiscard]]
 ya_result_t
 ya_query_state(
-    YA_IN ya_ecs_object_type_uid_t i_state_type_uid,
+    YA_IN struct ya_ecs_state_st i_state,
     YA_OUT ya_ecs_state_index_t *o_state_index
 );
 

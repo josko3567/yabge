@@ -6,6 +6,8 @@
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_main.h>
+#include <SDL3/SDL_render.h>
+#include <limits.h>
 
 #define YA_INIT_LOG_NAMESPACE_ERROR "YA_INIT_ERROR"
 #define YA_INIT_LOG_NAMESPACE_INFO  "YA_INIT_INFO"
@@ -16,13 +18,16 @@ YA_ECGEN_BODY(
     ARGUMENT_PARSING_FAILED,  "Failed to parse cli arguments.",
     LOGGING_INIT_FAILED,      "Failed to intialize logging.",
     SDL3_FAILURE,             "A SDL3 function failed.",
-    INVALID_ARGUMENTS,        "Arguments given to the function were invalid."
+    INVALID_ARGUMENTS,        "Arguments given to the function were invalid.",
+    YABGE_UNINITIALZIED,      "Ran yabge functionality without initializing the engine."
 )
 
 struct ya_yabge_context_st yabge_context = {0};
 
 struct ya_yabge_context_st *
 ya_init_yabge_context() {return &yabge_context;}
+
+bool ya_is_initialized_value = false;
 
 /// Sets up yabge from cli arguments and window setup data...
 [[nodiscard]]
@@ -35,6 +40,7 @@ ya_init(
 
     struct ya_cli_parsed_argument_st *arguments = nullptr;
     size_t argument_count = 0;
+    __auto_type yabge_context = ya_init_yabge_context();
 
     /*******************
      * Parsing arguments
@@ -112,7 +118,7 @@ ya_init(
          "Initializing the yabge context..."
      );
 
-    if( SDL_Init( SDL_INIT_VIDEO ) == false )
+    if( SDL_Init( SDL_INIT_VIDEO | SDL_INIT_AUDIO ) == false )
     {
         YA_LOG(
             YA_INIT_LOG_NAMESPACE_TRACE,
@@ -126,51 +132,28 @@ ya_init(
             SDL_GetError()
         );
     }
-    else
-    {
-        __auto_type yabge_context = ya_init_yabge_context();
-        yabge_context->sdl3.window_handle = SDL_CreateWindow(
+
+    if(
+        SDL_CreateWindowAndRenderer (
             i_window_data.title,
             i_window_data.size.width,
             i_window_data.size.height,
-            i_window_data.flags
+            i_window_data.flags,
+            &(yabge_context->sdl3.window_handle),
+            &(yabge_context->sdl3.renderer)
+        ) == false
+    ) {
+        YA_LOG(
+            YA_INIT_LOG_NAMESPACE_TRACE,
+            "SDL_CreateWindowAndRenderer() failed... `%s`",
+            SDL_GetError()
         );
 
-        if(yabge_context->sdl3.window_handle == nullptr)
-        {
-            YA_LOG(
-                YA_INIT_LOG_NAMESPACE_TRACE,
-                "SDL_CreateWindow() failed... `%s`",
-                SDL_GetError()
-            );
-
-            return YA_ERR_CODE_FORMAT( YA_INIT_ERROR_CODE_SDL3_FAILURE,
-                "SDL_CreateWindow(...)",
-                "%s",
-                SDL_GetError()
-            );
-        }
-
-        yabge_context->sdl3.screen_surface = SDL_GetWindowSurface(
-            yabge_context->sdl3.window_handle
+        return YA_ERR_CODE_FORMAT( YA_INIT_ERROR_CODE_SDL3_FAILURE,
+            "SDL_CreateWindowAndRenderer(...)",
+            "%s",
+            SDL_GetError()
         );
-
-        if(yabge_context->sdl3.screen_surface == nullptr)
-        {
-
-            YA_LOG(
-                YA_INIT_LOG_NAMESPACE_TRACE,
-                "SDL_GetWindowSurface() failed... `%s`",
-                SDL_GetError()
-            );
-
-            return YA_ERR_CODE_FORMAT( YA_INIT_ERROR_CODE_SDL3_FAILURE,
-                "SDL_GetWindowSurface(...)",
-                "%s",
-                SDL_GetError()
-            );
-
-        }
     }
 
     YA_LOG(
@@ -204,9 +187,15 @@ ya_init(
         "Initialization was successful!"
     );
 
+    ya_is_initialized_value = true;
+
     return YA_OK;
 
 }
+
+bool
+ya_is_initialized()
+{return ya_is_initialized_value;}
 
 void
 ya_uninit() {
@@ -220,14 +209,17 @@ ya_uninit() {
     if(context->sdl3.window_handle)
         SDL_DestroyWindow(context->sdl3.window_handle);
 
+    if(context->sdl3.renderer)
+        SDL_DestroyRenderer(context->sdl3.renderer);
+
     context->sdl3.window_handle  = nullptr;
-    context->sdl3.screen_surface = nullptr;
+    context->sdl3.renderer = nullptr;
 
     SDL_Quit();
 
     YA_LOG(
         YA_INIT_LOG_NAMESPACE_INFO,
-        "Finisihed uninitializing yabge, goodbye!"
+        "Finished uninitializing yabge, goodbye!"
     );
 
 }
