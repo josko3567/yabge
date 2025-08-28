@@ -73,11 +73,11 @@ YA_LL_DEFINE_TEMPLATE(
 #define YA_QUERY_ENTITY( \
     __VAR_entity, \
     __EXPR_lambda__CAN_USE__entity, \
-    __io_entity_list_head \
+    __io_entities_found_head \
 ) \
     ({ \
         ya_result_t result = YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_ALLOCATION_FAILED); \
-        if(__io_entity_list_head != nullptr) { \
+        if(__io_entities_found_head != nullptr) { \
             if(!ya_ecs_is_initialized()) { \
                 result = YA_ERR_CODE_ONLY( \
                     YA_ECS_ERROR_CODE_ECS_UNINITIALIZED); \
@@ -88,7 +88,7 @@ YA_LL_DEFINE_TEMPLATE(
                     if((__EXPR_lambda__CAN_USE__entity) == true && \
                         ya_ecs_entity_array[__VAR_entity].flags.destroyed == false) { \
                         if(ya_ll_entities_found_spawn_and_append_after_node( \
-                            __io_entity_list_head, \
+                            __io_entities_found_head, \
                             __VAR_entity \
                         ) == nullptr) {\
                             failed = true; \

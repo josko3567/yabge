@@ -55,14 +55,14 @@ yabge_args[] = {
             }
         },
         .value_kind = YA_CLI_ARGUMENT_VALUE_KIND_STRING,
-        .sets = YA_ARRAY_INIT(char*[], nullptr, 
+        .sets = YA_ARRAY_INIT(char*[], nullptr,
             (char*)YA_CLI_ARGUMENT_ID_LOG
         ),
         .symbols = YA_CLI_ARGUMENT_SYMBOLS_YABGE
     }
 };
 
-const size_t yabge_args_count = sizeof(yabge_args)/sizeof(struct ya_cli_argument_st); 
+const size_t yabge_args_count = sizeof(yabge_args)/sizeof(struct ya_cli_argument_st);
 
 bool
 ya_cli_is_symbol_character(char c) {
@@ -70,7 +70,7 @@ ya_cli_is_symbol_character(char c) {
         (c >= '!' && c <= '/') ||
         (c >= ':' && c <= '@') ||
         (c >= '[' && c <= '`') ||
-        (c >= '{' && c <= '~') 
+        (c >= '{' && c <= '~')
     ;
 }
 
@@ -83,7 +83,7 @@ ya_cli_argument_is_valid(
     if(
         i_argument->id == nullptr ||
         (i_argument->flags.prefix.use_full    == true && i_argument->symbols.prefix.full    == nullptr) ||
-        (i_argument->flags.prefix.use_partial == true && i_argument->symbols.prefix.partial == nullptr) 
+        (i_argument->flags.prefix.use_partial == true && i_argument->symbols.prefix.partial == nullptr)
     ) {
         return YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_INVALID_ARGUMENT_DEFINITION);
     }
@@ -108,9 +108,9 @@ ya_cli_fuzzy_argument_from_string(
         o_argument_prefix == nullptr ||
         o_argument_name   == nullptr ||
         o_argument_raw_value == nullptr
-    ) 
+    )
     {return YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_INVALID_PARAMETER);}
-    
+
     size_t string_section_start = 0;
     sds prefix = sdsnew("");
     sds name   = sdsnew("");
@@ -121,13 +121,13 @@ ya_cli_fuzzy_argument_from_string(
         prefix == nullptr ||
         name   == nullptr ||
         value  == nullptr
-    ) 
+    )
     {return YA_ERR("Invalid allocation", "Allocator returned a nullptr!");}
 
     // Parse until we reach first non symbol character.
     for(
-        size_t i = string_section_start; 
-            (i < i_string_size || i_string[i] == '\0') 
+        size_t i = string_section_start;
+            (i < i_string_size || i_string[i] == '\0')
             && ya_cli_is_symbol_character(i_string[i]);
         i += sizeof(char)
     ) {
@@ -136,8 +136,8 @@ ya_cli_fuzzy_argument_from_string(
 
     if(sdslen(prefix) == i_string_size - string_section_start) {
         to_return = YA_ERR_CODE_FORMAT(
-            YA_CLI_ERROR_CODE_INVALID_UNPARSED_ARGUMENT, 
-            "Prefix matched only.", 
+            YA_CLI_ERROR_CODE_INVALID_UNPARSED_ARGUMENT,
+            "Prefix matched only.",
             "Entire string: `%s` (unparsed argument) is made out of symbol characters.",
             i_string
         );
@@ -146,8 +146,8 @@ ya_cli_fuzzy_argument_from_string(
 
     if(sdslen(prefix) == 0) {
         to_return = YA_ERR_CODE_FORMAT(
-            YA_CLI_ERROR_CODE_INVALID_UNPARSED_ARGUMENT, 
-            "No prefix found.", 
+            YA_CLI_ERROR_CODE_INVALID_UNPARSED_ARGUMENT,
+            "No prefix found.",
             "String: `%s` did not contain a prefix.",
             i_string
         );
@@ -157,8 +157,8 @@ ya_cli_fuzzy_argument_from_string(
     string_section_start += sdslen(prefix);
 
     for(
-        size_t i = string_section_start; 
-            (i < i_string_size || i_string[i] == '\0') 
+        size_t i = string_section_start;
+            (i < i_string_size || i_string[i] == '\0')
             && isalnum(i_string[i]);
         i += sizeof(char)
     ) {
@@ -167,8 +167,8 @@ ya_cli_fuzzy_argument_from_string(
 
     if(sdslen(name) == 0) {
         to_return = YA_ERR_CODE_FORMAT(
-            YA_CLI_ERROR_CODE_INVALID_UNPARSED_ARGUMENT, 
-            "No name found.", 
+            YA_CLI_ERROR_CODE_INVALID_UNPARSED_ARGUMENT,
+            "No name found.",
             "String: `%s` did not contain a name.",
             i_string
         );
@@ -186,8 +186,8 @@ ya_cli_fuzzy_argument_from_string(
         string_section_start++;
     } else {
         to_return = YA_ERR_CODE_FORMAT(
-            YA_CLI_ERROR_CODE_INVALID_UNPARSED_ARGUMENT, 
-            "Invalid delimiter.", 
+            YA_CLI_ERROR_CODE_INVALID_UNPARSED_ARGUMENT,
+            "Invalid delimiter.",
             "String: `%s` contains a invalid delimiter on column %zu.",
             i_string, string_section_start+1
         );
@@ -196,19 +196,19 @@ ya_cli_fuzzy_argument_from_string(
     }
 
     value = sdscatlen(value, i_string+string_section_start, i_string_size-string_section_start);
-    
+
     if(sdslen(value) == 0) {
         to_return = YA_ERR_CODE_FORMAT(
-            YA_CLI_ERROR_CODE_INVALID_UNPARSED_ARGUMENT, 
-            "No value found.", 
+            YA_CLI_ERROR_CODE_INVALID_UNPARSED_ARGUMENT,
+            "No value found.",
             "String: `%s` did not contain a value even though it has a delimiter '%c'.",
-            i_string, 
+            i_string,
             YA_CLI_ARGUMENT_DELIMITER_SYMBOL
         );
 
         goto on_err;
     }
-    
+
 on_success:
 
     *o_argument_name = name;
@@ -250,7 +250,7 @@ ya_cli_match_argument(
     for(size_t i = 0; i < i_argument_count; i++) {
 
         __auto_type arg = &(i_arguments[i]);
-        
+
         YA_RESULT_ON_ERR_EXT(
             ya_cli_argument_is_valid(arg),
             result
@@ -262,7 +262,7 @@ ya_cli_match_argument(
                 (
                     strcmp(i_prefix, arg->symbols.prefix.full) == 0 &&
                     sdslen(i_prefix) == strlen(arg->symbols.prefix.full)
-                ) 
+                )
                 &&
                 (
                     strcmp(i_name, arg->id) == 0 &&
@@ -272,14 +272,14 @@ ya_cli_match_argument(
             ||
             ( // Check if it matches partial.
                 arg->flags.prefix.use_partial == true &&
-                strlen(arg->id) > 0 && 
+                strlen(arg->id) > 0 &&
                 sdslen(i_name) > 0 &&
                 arg->id[0] == i_name[0] &&
                 (
                     strcmp(i_prefix, arg->symbols.prefix.partial) == 0 &&
                     sdslen(i_prefix) == strlen(arg->symbols.prefix.partial)
                 )
-                
+
             )
         ) {
             *o_matched_index = i;
@@ -289,8 +289,8 @@ ya_cli_match_argument(
     }
 
     return YA_ERR_CODE_FORMAT(
-        YA_CLI_ERROR_CODE_UNMATCHED_ARGUMENT, 
-        "Fuzzy data did not match.", 
+        YA_CLI_ERROR_CODE_UNMATCHED_ARGUMENT,
+        "Fuzzy data did not match.",
         "Fuzzy data (prefix: `%s` & name: `%s`) did not match any known argument from i_arguments.",
         i_prefix, i_name
     );
@@ -341,7 +341,7 @@ ya_cli_match_argument_for_sets(
             )
         ) {
             if(arg->value_kind != YA_CLI_ARGUMENT_VALUE_KIND_FLAG) {
-                return YA_ERR_CODE( 
+                return YA_ERR_CODE(
                     YA_CLI_ERROR_CODE_INVALID_ARGUMENT_DEFINITION,
                     "Invalid argument.sets value",
                     "argument.sets contains a id of a argument that is not a flag."
@@ -354,8 +354,8 @@ ya_cli_match_argument_for_sets(
     }
 
     return YA_ERR_CODE_FORMAT(
-        YA_CLI_ERROR_CODE_UNMATCHED_ARGUMENT, 
-        "Fuzzy data did not match.", 
+        YA_CLI_ERROR_CODE_UNMATCHED_ARGUMENT,
+        "Fuzzy data did not match.",
         "Fuzzy data (prefix: full -> `%s`, partial -> `%s` & name: `%s`) did not match any known argument from i_arguments.",
         i_symbols.prefix.full, i_symbols.prefix.partial, i_name
     );
@@ -373,7 +373,7 @@ ya_cli_match_argument_for_from_strings(
     YA_OUT size_t *o_matched_index
 ) {
 
-    
+
     if(
         o_matched_index    == nullptr ||
         i_parsed_arguments == nullptr
@@ -413,7 +413,7 @@ ya_cli_match_argument_for_from_strings(
 
     return YA_ERR_CODE_FORMAT(
         YA_CLI_ERROR_CODE_UNMATCHED_ARGUMENT,
-        "Fuzzy data did not match.", 
+        "Fuzzy data did not match.",
         "Fuzzy data (prefix: full -> `%s`, partial -> `%s` & name: `%s`) did not match any known argument from i_arguments.",
         i_symbols.prefix.full, i_symbols.prefix.partial, i_name
     );
@@ -432,7 +432,7 @@ ya_cli_parsed_argument_value_from_string(
     if(
         i_string == nullptr ||
         sdslen(i_string) <= 0
-    ) 
+    )
     {return YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_INVALID_PARAMETER);}
 
     struct ya_cli_parsed_argument_value_st parsed_value = {
@@ -444,16 +444,16 @@ ya_cli_parsed_argument_value_from_string(
         case YA_CLI_ARGUMENT_VALUE_KIND_FLAG:
         {
             parsed_value.data = YA_CLI_ARGUMENT_VALUE_KIND_FLAG_ALLOCATOR();
-            if(parsed_value.data == nullptr) 
+            if(parsed_value.data == nullptr)
                 return YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_MEMORY_ALLOCATION_FAILED);
             YA_CLI_ARGUMENT_VALUE_KIND_FLAG_SET(parsed_value.data, true);
         }
         break;
 
         case YA_CLI_ARGUMENT_VALUE_KIND_INTEGER:
-        {   
+        {
             parsed_value.data = YA_CLI_ARGUMENT_VALUE_KIND_INTEGER_ALLOCATOR();
-            if(parsed_value.data == nullptr) 
+            if(parsed_value.data == nullptr)
                 return YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_MEMORY_ALLOCATION_FAILED);
             __auto_type buffer = strtol(i_string, nullptr, 10);
             YA_CLI_ARGUMENT_VALUE_KIND_INTEGER_SET(parsed_value.data, (int)buffer);
@@ -463,7 +463,7 @@ ya_cli_parsed_argument_value_from_string(
         case YA_CLI_ARGUMENT_VALUE_KIND_FLOATING_POINT:
         {
             parsed_value.data = YA_CLI_ARGUMENT_VALUE_KIND_FLOATING_POINT_ALLOCATOR();
-            if(parsed_value.data == nullptr) 
+            if(parsed_value.data == nullptr)
                 return YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_MEMORY_ALLOCATION_FAILED);
             __auto_type buffer = strtod(i_string, nullptr);
             YA_CLI_ARGUMENT_VALUE_KIND_FLOATING_POINT_SET(parsed_value.data, buffer);
@@ -477,7 +477,7 @@ ya_cli_parsed_argument_value_from_string(
             if(
                 parsed_value.data == nullptr ||
                 buffer            == nullptr
-            ) 
+            )
             {return YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_MEMORY_ALLOCATION_FAILED);}
             YA_CLI_ARGUMENT_VALUE_KIND_STRING_SET(parsed_value.data, buffer);
         }
@@ -485,12 +485,12 @@ ya_cli_parsed_argument_value_from_string(
 
         default:
             return YA_ERR_CODE(
-                YA_CLI_ERROR_CODE_INVALID_PARAMETER, 
-                "i_kind out of bounds.", 
+                YA_CLI_ERROR_CODE_INVALID_PARAMETER,
+                "i_kind out of bounds.",
                 "i_kind is a value outside of ya_cli_argument_value_kind."
             );
         break;
-    
+
     }
 
     struct ya_cli_parsed_argument_value_st *allocated_parsed_value = malloc(
@@ -498,15 +498,15 @@ ya_cli_parsed_argument_value_from_string(
     );
 
     if(allocated_parsed_value == nullptr) {
-        free(parsed_value.data); 
+        free(parsed_value.data);
         return YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_MEMORY_ALLOCATION_FAILED);
     }
 
     memcpy(allocated_parsed_value, &parsed_value, sizeof(struct ya_cli_parsed_argument_value_st));
     *o_parsed_value = allocated_parsed_value;
-    
+
     return YA_OK;
-    
+
 }
 
 [[nodiscard]]
@@ -519,14 +519,14 @@ ya_cli_parsed_arguments_from_string(
     YA_OUT size_t *o_parsed_argument_count
 ) {
 
-    ya_cli_result_t returns = YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_UNSET_RESULT); 
+    ya_cli_result_t returns = YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_UNSET_RESULT);
 
     sds
         prefix    = nullptr,
         name      = nullptr,
         raw_value = nullptr;
 
-    size_t 
+    size_t
         string_size   = 0,
         matched_index = 0,
         parsed_argument_count = 0;
@@ -542,17 +542,17 @@ ya_cli_parsed_arguments_from_string(
         o_parsed_arguments      == nullptr ||
         o_parsed_argument_count == nullptr ||
         (string_size = strlen(i_string)) <= 0
-    ) 
+    )
     {return YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_INVALID_PARAMETER);}
 
     YA_RESULT_ON_ERR_EXT(
         ya_cli_fuzzy_argument_from_string(
-            i_string, 
-            string_size, 
+            i_string,
+            string_size,
             &prefix,
             &name,
             &raw_value
-        ), 
+        ),
         result
     ) {
         returns = YA_RESULT_APPEND_TRACE(result);
@@ -580,8 +580,8 @@ ya_cli_parsed_arguments_from_string(
         matched.value_kind != YA_CLI_ARGUMENT_VALUE_KIND_FLAG
     ) {
         returns = YA_ERR_CODE_FORMAT(
-            YA_CLI_ERROR_CODE_INVALID_UNPARSED_ARGUMENT, 
-            "No raw value", 
+            YA_CLI_ERROR_CODE_INVALID_UNPARSED_ARGUMENT,
+            "No raw value",
             "No raw value was found, but the matched argument is not a flag. id: `%s`",
             matched.id
         );
@@ -589,19 +589,19 @@ ya_cli_parsed_arguments_from_string(
     }
 
     if(
-        raw_value != nullptr && 
+        raw_value != nullptr &&
         matched.value_kind == YA_CLI_ARGUMENT_VALUE_KIND_FLAG
     ) {
         returns = YA_ERR_CODE(
-            YA_CLI_ERROR_CODE_INVALID_UNPARSED_ARGUMENT, 
-            "Raw value found", 
+            YA_CLI_ERROR_CODE_INVALID_UNPARSED_ARGUMENT,
+            "Raw value found",
             "Raw value was found, but the matched argument was a flag."
         );
         goto on_err;
     }
 
     parsed = calloc(1, sizeof(struct ya_cli_parsed_argument_st));
-    
+
     if(parsed == nullptr) {
         returns = YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_MEMORY_ALLOCATION_FAILED);
         goto on_err;
@@ -613,10 +613,10 @@ ya_cli_parsed_arguments_from_string(
 
         YA_RESULT_ON_ERR_EXT(
             ya_cli_parsed_argument_value_from_string(
-                raw_value, 
-                matched.value_kind, 
+                raw_value,
+                matched.value_kind,
                 &parsed_value
-            ), 
+            ),
             result
         ) {
             returns = YA_RESULT_APPEND_TRACE(result);
@@ -625,8 +625,8 @@ ya_cli_parsed_arguments_from_string(
 
         parsed->value.data = parsed_value->data;
         parsed->value.kind = parsed_value->kind;
-    } 
-    else 
+    }
+    else
     {
         parsed->value.data = nullptr;
         parsed->value.kind = matched.value_kind;
@@ -634,15 +634,15 @@ ya_cli_parsed_arguments_from_string(
 
     parsed_argument_count++;
 
-    if(matched.sets != nullptr) 
+    if(matched.sets != nullptr)
     {
-        size_t 
-            set_matched_indexes[YA_CLI_ARGUMENT_SETS_MAX_COUNT] = {0}, 
+        size_t
+            set_matched_indexes[YA_CLI_ARGUMENT_SETS_MAX_COUNT] = {0},
             set_matched_indexes_used = 0;
 
-        for(size_t i = 0; matched.sets[i] != nullptr && set_matched_indexes_used < YA_CLI_ARGUMENT_SETS_MAX_COUNT; i++) 
+        for(size_t i = 0; matched.sets[i] != nullptr && set_matched_indexes_used < YA_CLI_ARGUMENT_SETS_MAX_COUNT; i++)
         {
-            
+
             size_t set_matched_index = 0;
             __auto_type set = matched.sets[i];
 
@@ -655,10 +655,10 @@ ya_cli_parsed_arguments_from_string(
                     &set_matched_index
                 );
 
-                YA_RESULT_ON_ERR(result) 
+                YA_RESULT_ON_ERR(result)
                 {
 
-                    switch(YA_RESULT_GET_CODE(result)) 
+                    switch(YA_RESULT_GET_CODE(result))
                     {
 
                         case YA_CLI_ERROR_CODE_VALUE_UNMATCHED_ARGUMENT:
@@ -668,11 +668,11 @@ ya_cli_parsed_arguments_from_string(
                         default:
                         returns = YA_RESULT_APPEND_TRACE(result);
                         goto on_err;
-                        
+
                     }
 
-                } 
-                else 
+                }
+                else
                 {
                     set_matched_indexes[set_matched_indexes_used++] = set_matched_index;
                 }
@@ -681,7 +681,7 @@ ya_cli_parsed_arguments_from_string(
         }
 
         // Create a array of parsed arguments, fill first with the original and the rest with the "sets".
-        parsed_sets = malloc(sizeof(struct ya_cli_parsed_argument_st) * (set_matched_indexes_used+1));     
+        parsed_sets = malloc(sizeof(struct ya_cli_parsed_argument_st) * (set_matched_indexes_used+1));
 
         if(parsed_sets == nullptr) {
             returns = YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_MEMORY_ALLOCATION_FAILED);
@@ -719,22 +719,22 @@ on_success:
 
 on_err:
 
-    if(parsed_value) 
+    if(parsed_value)
         free(parsed_value);
 
-    if(parsed) 
+    if(parsed)
         free(parsed);
 
-    if(parsed_sets) 
+    if(parsed_sets)
         free(parsed_sets);
 
-    if(prefix) 
+    if(prefix)
         sdsfree(prefix);
 
-    if(name) 
+    if(name)
         sdsfree(name);
 
-    if(raw_value) 
+    if(raw_value)
         sdsfree(raw_value);
 
     return YA_RESULT_APPEND_TRACE(returns);
@@ -755,7 +755,7 @@ ya_cli_parsed_arguments_from_strings_skip_unmatched(
     if(
         i_strings == nullptr ||
         i_arguments == nullptr ||
-        i_argument_count == 0 ||
+        // i_argument_count == 0 ||
         o_parsed_arguments == nullptr ||
         o_parsed_argument_count == nullptr
     ) {
@@ -763,17 +763,17 @@ ya_cli_parsed_arguments_from_strings_skip_unmatched(
     }
 
     ya_cli_result_t returns = YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_UNSET_RESULT);
-    size_t 
+    size_t
         parsed_argument_count         = 0,
         global_parsed_arguments_count = 0;
 
     struct ya_cli_parsed_argument_st
         *global_parsed_arguments = malloc(sizeof(struct ya_cli_parsed_argument_st) * YA_CLI_ARGUMENT_PARSED_MAX_COUNT),
         *parsed_arguments = nullptr;
-    
-    if(global_parsed_arguments == nullptr) 
-        return YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_MEMORY_ALLOCATION_FAILED);    
-    
+
+    if(global_parsed_arguments == nullptr)
+        return YA_ERR_CODE_ONLY(YA_CLI_ERROR_CODE_MEMORY_ALLOCATION_FAILED);
+
     for(size_t i = 0; i < i_string_count; i++)
     {
         __auto_type string = i_strings[i];
@@ -790,7 +790,7 @@ ya_cli_parsed_arguments_from_strings_skip_unmatched(
             continue;
         }
 
-         
+
 
         // YA_RESULT_ON_ERR_EXT(
         //     ya_cli_parsed_arguments_from_string(
@@ -799,7 +799,7 @@ ya_cli_parsed_arguments_from_strings_skip_unmatched(
         //         i_argument_count,
         //         &parsed_arguments,
         //         &parsed_argument_count
-        //     ), 
+        //     ),
         //     result
         // ) {
         //     // if(YA_RESULT_GET_CODE(result) != YA_CLI_ERROR_CODE_VALUE_UNMATCHED_ARGUMENT) {
@@ -820,7 +820,7 @@ ya_cli_parsed_arguments_from_strings_skip_unmatched(
                     global_parsed_arguments,
                     global_parsed_arguments_count,
                     &matched_index
-                ), 
+                ),
                 result
             ) {
                 if(YA_RESULT_GET_CODE(result) != YA_CLI_ERROR_CODE_VALUE_UNMATCHED_ARGUMENT) {
@@ -834,7 +834,7 @@ ya_cli_parsed_arguments_from_strings_skip_unmatched(
                 free(global_parsed_arguments[matched_index].value.data);
 
             memcpy(
-                &(global_parsed_arguments[matched_index]), 
+                &(global_parsed_arguments[matched_index]),
                 &(parsed_arguments[j]),
                 sizeof(struct ya_cli_parsed_argument_st)
             );
@@ -842,21 +842,21 @@ ya_cli_parsed_arguments_from_strings_skip_unmatched(
             continue;
 
 
-            not_found_sets: 
-            
+            not_found_sets:
+
             memcpy(
-                &(global_parsed_arguments[global_parsed_arguments_count++]), 
+                &(global_parsed_arguments[global_parsed_arguments_count++]),
                 &(parsed_arguments[j]),
                 sizeof(struct ya_cli_parsed_argument_st)
-            );            
-            
+            );
+
             not_found_main: continue;
 
         }
 
 
         free(parsed_arguments);
-        
+
     }
 
 on_success:

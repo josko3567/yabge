@@ -2,8 +2,8 @@
 CC = clang
 
 BASE_CFLAGS    = -Wall -Wextra -Ilib/sds --std=c2x -Wno-unused-parameter -Wno-unused-const-variable
-CFLAGS_DEBUG   = -g
-CFLAGS_RELEASE = -O3 -DYA_DEBUG 0
+CFLAGS_DEBUG   = -g -fsanitize=address
+CFLAGS_RELEASE = -O2 -D YA_DEBUG=0
 
 LDFLAGS = -L.
 LDLIBS  = -lyabge

@@ -845,3 +845,6 @@ ya_ecs_init();
 
 ya_result_t
 ya_ecs_post_init();
+
+void
+ya_ecs_pre_init();

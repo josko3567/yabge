@@ -23,22 +23,12 @@ struct ya_ecs_engine_component_sprite_data_st
     } flags;
 };
 
-/*** SYSTEMS */
-YA_ECS_ENGINE_SYSTEM_CREATE_VARIABLE_HEADER(sprite_renderer);
-
 [[nodiscard]]
 ya_result_t
-ya_ecs_engine_system_sprite_renderer_sweeper(
+ya_ecs_engine_component_sprite_sweeper(
     YA_IN ya_ecs_component_data_t *i_component_data
 );
-
-[[nodiscard]]
-ya_result_t
-ya_ecs_engine_system_sprite_renderer_function();
 
 void
 ya_ecs_engine_component_sprite_finalize();
 
-[[nodiscard]]
-ya_result_t
-ya_ecs_engine_system_sprite_renderer_add();

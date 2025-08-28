@@ -4,6 +4,9 @@
 #include "../module/common/ya_log.h"
 #include "../module/engine/ecs/ya_ecs.h"
 #include "../module/common/ya_errors.h"
+#include "../module/engine/ya_event.h"
+#include "../module/engine/ya_render.h"
+#include "../module/engine/ya_keyboard.h"
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_main.h>
@@ -161,9 +164,9 @@ ya_init(
         "Succsessfully initialized the yabge context!"
     );
 
-    /********
-     * ya_ecs initiaization:
-     ***/
+/********
+ * ya_ecs initiaization:
+ ***/
 
      YA_LOG(
          YA_INIT_LOG_NAMESPACE_TRACE,
@@ -181,6 +184,49 @@ ya_init(
         YA_INIT_LOG_NAMESPACE_TRACE,
         "Succsessfully initialized ECS!"
     );
+
+/********
+ * ya_event initiaization:
+ ***/
+
+     YA_LOG(
+         YA_INIT_LOG_NAMESPACE_TRACE,
+         "Initializing event handler list."
+     );
+
+    YA_RESULT_ON_ERR_EXT(
+        ya_event_init(),
+        result
+    ) {
+         return YA_RESULT_APPEND_TRACE(result);
+    }
+
+    YA_LOG(
+        YA_INIT_LOG_NAMESPACE_TRACE,
+        "Succsessfully initialized event handler list!"
+    );
+
+/********
+ * ya_event initiaization:
+ ***/
+
+        YA_LOG(
+            YA_INIT_LOG_NAMESPACE_TRACE,
+            "Initializing keyboard event list."
+        );
+
+    YA_RESULT_ON_ERR_EXT(
+        ya_keyboard_event_list_init(),
+        result
+    ) {
+        return YA_RESULT_APPEND_TRACE(result);
+    }
+
+    YA_LOG(
+        YA_INIT_LOG_NAMESPACE_TRACE,
+        "Succsessfully initialized keyboard event list!"
+    );
+
 
     YA_LOG(
         YA_INIT_LOG_NAMESPACE_INFO,
@@ -207,12 +253,15 @@ ya_uninit() {
 
     ya_is_initialized_value = false;
 
+
     __auto_type context = ya_init_yabge_context();
-    if(context->sdl3.window_handle)
-        SDL_DestroyWindow(context->sdl3.window_handle);
+    ya_render_clear();
 
     if(context->sdl3.renderer)
         SDL_DestroyRenderer(context->sdl3.renderer);
+
+    if(context->sdl3.window_handle)
+        SDL_DestroyWindow(context->sdl3.window_handle);
 
     context->sdl3.window_handle  = nullptr;
     context->sdl3.renderer = nullptr;

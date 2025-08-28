@@ -1,14 +1,19 @@
+#include <SDL3/SDL_events.h>
+
 #include "../module/common/ya_result.h"
 #include "../module/engine/ya_event.h"
 #include "../module/common/ya_ll.h"
 #include "../module/common/ya_errors.h"
 #include "../module/xmva/ya_ecgen_body.h"
-#include <SDL3/SDL_events.h>
+
+#include "../module/engine/event/ya_event_quit.h"
+#include "../module/engine/event/ya_event_keypress_passtrough.h"
+// #include "../module/common/ya_log.h"
 
 YA_ECGEN_BODY(
     event, EVENT,
     EVENT_HANDLES_NOT_INITIALIZED,
-    "ya_event_handlers was not initialized prior to adding/removing/calling a handler."
+        "ya_event_handlers was not initialized prior to adding/removing/calling a handler."
 )
 
 YA_LL_DEFINE_BODY(event_handler_list, struct ya_event_handler_st);
@@ -19,13 +24,14 @@ ya_event_handlers[SDL_EVENT_LAST] = {0};
 bool ya_event_handlers_initialized = false;
 
 bool
-ya_event_handler_is_initialized()
+ya_event_is_initialized()
 {
     return ya_event_handlers_initialized;
 }
 
+[[nodiscard]]
 ya_result_t
-ya_event_handler_list_init()
+ya_event_init()
 {
     for(typeof(SDL_EVENT_LAST) i = 0; i < SDL_EVENT_LAST; i++)
     {
@@ -40,17 +46,47 @@ ya_event_handler_list_init()
         }
         ya_event_handlers[i] = head;
     }
+
     ya_event_handlers_initialized = true;
+
+    YA_RESULT_ON_ERR_EXT(
+        ya_event_post_init(),
+        result
+    ) {
+        return YA_RESULT_APPEND_TRACE(result);
+    }
+
     return YA_OK;
 }
 
+[[nodiscard]]
+ya_result_t
+ya_event_post_init()
+{
+    YA_RESULT_ON_ERR_EXT(
+        ya_event_engine_event_handler_quit_finalize_and_add(),
+        result
+    ) {
+        return YA_RESULT_APPEND_TRACE(result);
+    }
+
+    YA_RESULT_ON_ERR_EXT(
+        ya_event_engine_event_handler_keypress_passtrough_finalize_and_add(),
+        result
+    ) {
+        return YA_RESULT_APPEND_TRACE(result);
+    }
+    return YA_OK;
+}
+
+[[nodiscard]]
 ya_result_t
 ya_event_add_handler(
     YA_IN struct ya_event_handler_st i_event_handler
 ) {
 
     YA_DEBUG_ASSERT(
-        ya_event_handler_is_initialized()
+        ya_event_is_initialized()
     ) {
         return YA_ERR_CODE_ONLY(YA_EVENT_ERROR_CODE_EVENT_HANDLES_NOT_INITIALIZED);
     }
@@ -58,7 +94,7 @@ ya_event_add_handler(
     YA_DEBUG_ASSERT(
         i_event_handler.event_type >= 0 &&
         i_event_handler.event_type < SDL_EVENT_LAST &&
-        i_event_handler.function == nullptr
+        i_event_handler.function != nullptr
     ) {
         return YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_INVALID_ARGUMENT_DATA);
     }
@@ -85,7 +121,7 @@ ya_event_remove_handler(
 ) {
 
     YA_DEBUG_ASSERT(
-        ya_event_handler_is_initialized()
+        ya_event_is_initialized()
     ) {
         return YA_ERR_CODE_ONLY(YA_EVENT_ERROR_CODE_EVENT_HANDLES_NOT_INITIALIZED);
     }
@@ -118,10 +154,10 @@ ya_event_remove_handler(
 
 /// This takes
 ya_result_t
-ya_poll_events_into_handlers()
+ya_event_poll_events_into_handlers()
 {
     YA_DEBUG_ASSERT(
-        ya_event_handler_is_initialized()
+        ya_event_is_initialized()
     ) {
         return YA_ERR_CODE_ONLY(YA_EVENT_ERROR_CODE_EVENT_HANDLES_NOT_INITIALIZED);
     }

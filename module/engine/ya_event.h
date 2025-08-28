@@ -11,7 +11,6 @@ YA_ECGEN_TEMPLATE(
     EVENT_HANDLES_NOT_INITIALIZED
 )
 
-
 typedef ya_result_t (*ya_event_handler_function)(SDL_Event*);
 
 struct ya_event_handler_st
@@ -24,7 +23,7 @@ struct ya_event_handler_st
 YA_LL_DEFINE_TEMPLATE(event_handler_list, struct ya_event_handler_st);
 
 #define YA_EVENT_ANY_EVENT_HANDLER_CREATE_NAME(__event_handler_space, __event_handler_name) \
-    ya_event_ ## __event_handler_space ## _handler_ ## __event_handler_name
+    ya_event_ ## __event_handler_space ## _event_handler_ ## __event_handler_name
 
 #define YA_EVENT_ANY_EVENT_HANDLER_CREATE_VARIABLE(__event_handler_space, __event_handler_name) \
     struct ya_event_handler_st YA_EVENT_ANY_EVENT_HANDLER_CREATE_NAME(__event_handler_space, __event_handler_name)
@@ -87,18 +86,20 @@ YA_LL_DEFINE_TEMPLATE(event_handler_list, struct ya_event_handler_st);
 
 #define YA_EVENT_ENGINE_EVENT_HANDLER_FINALIZE_AND_ADD( \
     __event_handler_name, \
-    __function_pointer, \
     __sdl_event_type, \
-    __relative_system_level \
+    __function_pointer \
 ) \
     ({ \
-    YA_EVENT_ANY_EVENT_HANDLER_FINALIZE(__event_handler_name, __function_pointer); \
+    YA_EVENT_ENGINE_EVENT_HANDLER_FINALIZE(__event_handler_name, __sdl_event_type, __function_pointer); \
     ya_event_add_handler( \
             YA_EVENT_ANY_EVENT_HANDLER_CREATE_NAME(engine, __event_handler_name)); \
     })
 
 extern struct ya_ll_event_handler_list_st *
 ya_event_handlers[SDL_EVENT_LAST];
+
+bool
+ya_event_is_initialized();
 
 [[nodiscard]]
 ya_result_t
@@ -108,10 +109,18 @@ ya_event_add_handler(
 
 [[nodiscard]]
 ya_result_t
-ya_poll_remove_handler(
-    YA_IN struct ya_event_handler_st i_handler
+ya_event_remove_handler(
+    YA_IN struct ya_event_handler_st i_event_handler
 );
 
 [[nodiscard]]
 ya_result_t
-ya_poll_events_into_handlers();
+ya_event_poll_events_into_handlers();
+
+[[nodiscard]]
+ya_result_t
+ya_event_init();
+
+[[nodiscard]]
+ya_result_t
+ya_event_post_init();

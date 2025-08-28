@@ -28,21 +28,38 @@ void _ya_result_printer(
             );
         }
 
-        printf(
-            "(ya_result) {\n"
-            "\tkind    : YA_RESULT_ERR\n"
-            "\tname    : `%s`\n"
-            "\tmessage : `%s`\n"
-            "\tcode    : %s {\n"
-            "\t\t`%s`\n"
-            "\t}\n"
-            "}\n"
-            ,
-            result.on_err.name,
-            result.on_err.message,
-            result.on_err.code.name_conversion_table[result.on_err.code.value],
-            result.on_err.code.message_conversion_table[result.on_err.code.value]
-        );
+        if(YA_RESULT_HAS_CODE(result))
+        {
+            printf(
+                "(ya_result) {\n"
+                "\tkind    : YA_RESULT_ERR\n"
+                "\tname    : `%s`\n"
+                "\tmessage : `%s`\n"
+                "\tcode    : %s {\n"
+                "\t\t`%s`\n"
+                "\t}\n"
+                "}\n"
+                ,
+                result.on_err.name,
+                result.on_err.message,
+                result.on_err.code.name_conversion_table[result.on_err.code.value],
+                result.on_err.code.message_conversion_table[result.on_err.code.value]
+            );
+        }
+        else
+        {
+            printf(
+                "(ya_result) {\n"
+                "\tkind    : YA_RESULT_ERR\n"
+                "\tname    : `%s`\n"
+                "\tmessage : `%s`\n"
+                "}\n"
+                ,
+                result.on_err.name,
+                result.on_err.message
+            );
+        }
+
 
 #else
 

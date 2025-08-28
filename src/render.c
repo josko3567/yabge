@@ -62,20 +62,5 @@ ya_render_update()
         );
     }
 
-    if(
-        SDL_UpdateWindowSurface(
-            ya_init_yabge_context()->sdl3.window_handle
-        )
-        == false
-    ) {
-        return YA_ERR_CODE_FORMAT(
-            YA_COMMON_ERROR_CODE_SDL3_FAILURE,
-            "SDL_UpdateWindowSurface failed...",
-            "SDL_GetError: '%s', %p",
-            SDL_GetError(),
-            ya_init_yabge_context()->sdl3.window_handle
-        );
-    }
-
     return YA_OK;
 }

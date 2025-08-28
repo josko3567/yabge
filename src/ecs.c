@@ -1,5 +1,3 @@
-#include <SDL3/SDL_render.h>
-#include <SDL3/SDL_stdinc.h>
 #include <stdatomic.h>
 #include <string.h>
 #include <assert.h>
@@ -7,6 +5,9 @@
 #include <stdlib.h>
 #include <inttypes.h>
 #include <stdbool.h>
+
+#include <SDL3/SDL_render.h>
+#include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_mutex.h>
 
 #include "../module/engine/ecs/ya_ecs.h"
@@ -23,7 +24,10 @@
 #include "../module/engine/components/ya_sprite.h"
 #include "../module/engine/components/ya_destroyer.h"
 
-#include "../module/engine/states/ya_state.h"
+#include "../module/engine/states/ya_state_quit.h"
+
+#include "../module/engine/systems/ya_system_sprite_renderer.h"
+#include "../module/engine/systems/ya_system_keyboard_event_cleanup.h"
 
 
 YA_ECGEN_BODY(
@@ -78,7 +82,7 @@ ya_ecs_state_array[YA_ECS_MAX_STATES_ALLOWED] = {0};
 YA_LL_DEFINE_BODY(system_list, struct ya_ecs_system_st);
 
 struct ya_ll_system_list_st *
-ya_ecs_system_levels[YA_ECS_MAX_SYSTEM_LEVELS] = {nullptr};
+ya_ecs_system_levels[YA_ECS_MAX_SYSTEM_LEVELS] = {0};
 
 SDL_Mutex *ya_ecs_spawning_destoying_rw_lock = nullptr;
 _Atomic ya_ecs_entity_t ya_ecs_entity_array_filled = 0;
@@ -1851,12 +1855,12 @@ ya_ecs_system_run_all_systems()
 
     /// Run user systems.
     for(
-        ya_ecs_relative_system_level_index_t i = 0;
-        i < -YA_ECS_MAX_USER_DEFINED_SYSTEM_LEVELS;
+        ya_ecs_user_system_level_index_t i = 0;
+        i < YA_ECS_MAX_USER_DEFINED_SYSTEM_LEVELS;
         i++
     ) {
         __auto_type
-            true_i = YA_ECS_RELATIVE_TO_TRUE_SYSTEM_LEVEL_INDEX_FAST(i);
+            true_i = YA_ECS_USER_TO_TRUE_SYSTEM_LEVEL_INDEX_FAST(i);
         ya_result_t
             returns = YA_ERR_CODE_ONLY(
                 YA_COMMON_ERROR_CODE_UNKNOWN);
@@ -1940,11 +1944,11 @@ ya_ecs_is_initialized()
         ya_ecs_entity_destroy_queue       != nullptr &&
         ya_ecs_component_destroy_queue    != nullptr &&
         ({
-            ya_ecs_true_system_level_index_t ya_ecs_levels_initialized = 0;
+            size_t ya_ecs_levels_initialized = 0;
             for(
-                ya_ecs_true_system_level_index_t i = 0;
-                i < YA_ECS_MAX_SYSTEM_LEVELS; i++,
-                ya_ecs_system_levels[i] == nullptr ? ya_ecs_levels_initialized++ : 0
+                size_t i = 0;
+                i < YA_ECS_MAX_SYSTEM_LEVELS;
+                ya_ecs_system_levels[i] == nullptr ? ya_ecs_levels_initialized++ : 0, i++
             );
             ya_ecs_levels_initialized;
         }) == 0
@@ -1960,11 +1964,11 @@ ya_ecs_is_partialy_initialized()
         ya_ecs_entity_destroy_queue       != nullptr ||
         ya_ecs_component_destroy_queue    != nullptr ||
         ({
-            ya_ecs_true_system_level_index_t ya_ecs_levels_initialized = 0;
+            size_t ya_ecs_levels_initialized = 0;
             for(
-                ya_ecs_true_system_level_index_t i = 0;
-                i < YA_ECS_MAX_SYSTEM_LEVELS; i++,
-                ya_ecs_system_levels[i] == nullptr ? ya_ecs_levels_initialized++ : 0
+                size_t i = 0;
+                i < YA_ECS_MAX_SYSTEM_LEVELS;
+                ya_ecs_system_levels[i] == nullptr ? ya_ecs_levels_initialized++ : 0,  i++
             );
             ya_ecs_levels_initialized;
         }) == 0
@@ -1991,6 +1995,8 @@ ya_ecs_init()
         YA_ECS_LOG_NAMESPACE_INFO,
         "Starting ECS initialization."
     );
+
+    ya_ecs_pre_init();
 
     ya_ecs_spawning_destoying_rw_lock = SDL_CreateMutex();
 
@@ -2070,18 +2076,6 @@ ya_ecs_post_init()
         "Starting post ECS init script."
     );
 
-/*** FINALIZE COMPONENTS: */
-
-    YA_LOG(
-        YA_ECS_LOG_NAMESPACE_TRACE,
-        "Finalizing components..."
-    );
-
-    ya_ecs_engine_component_coord_finalize();
-    ya_ecs_engine_component_scale_finalize();
-    ya_ecs_engine_component_rect_finalize();
-    ya_ecs_engine_component_sprite_finalize();
-
 /*** FINALIZE SYSTEMS: */
 
     YA_LOG(
@@ -2098,7 +2092,11 @@ ya_ecs_post_init()
     ) {return YA_RESULT_APPEND_TRACE(result);}
 
     YA_RESULT_ON_ERR_EXT(
-        ya_ecs_engine_system_sprite_renderer_add() ,result
+        ya_ecs_engine_system_sprite_renderer_finalize_and_add() ,result
+    ) {return YA_RESULT_APPEND_TRACE(result);}
+
+    YA_RESULT_ON_ERR_EXT(
+        ya_ecs_engine_system_keyboard_event_cleanup_finalize_and_add() ,result
     ) {return YA_RESULT_APPEND_TRACE(result);}
 
 /*** FINALIZE STATES: */
@@ -2109,7 +2107,7 @@ ya_ecs_post_init()
     );
 
     YA_RESULT_ON_ERR_EXT(
-        ya_ecs_engine_states_finalize_and_add(), result
+        ya_ecs_engine_state_quit_registration_finalize_and_add(), result
     ) {return YA_RESULT_APPEND_TRACE(result);}
 
     YA_LOG(
@@ -2118,4 +2116,34 @@ ya_ecs_post_init()
     );
 
     return YA_OK;
+}
+
+
+void
+ya_ecs_pre_init()
+{
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Starting pre ECS init script."
+    );
+
+/*** FINALIZE COMPONENTS: */
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_TRACE,
+        "Finalizing components..."
+    );
+
+    ya_ecs_engine_component_coord_finalize();
+    ya_ecs_engine_component_scale_finalize();
+    ya_ecs_engine_component_rect_finalize();
+    ya_ecs_engine_component_sprite_finalize();
+
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Finished pre ECS init script!"
+    );
+
 }

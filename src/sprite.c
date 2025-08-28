@@ -1,14 +1,17 @@
 #include "../module/common/ya_log.h"
+#include "../module/common/ya_nowarn.h"
 #include "../module/engine/ecs/ya_ecs.h"
 #include "../module/engine/ecs/ya_query.h"
+#include "../module/engine/ya_init.h"
+#include "../module/engine/ya_engine_levels.h"
+#include "../module/engine/ya_types.h"
+
 #include "../module/engine/components/ya_sprite.h"
 #include "../module/engine/components/ya_coord.h"
 #include "../module/engine/components/ya_scale.h"
 #include "../module/engine/components/ya_rect.h"
-#include "../module/common/ya_nowarn.h"
-#include "../module/engine/ya_init.h"
-#include "../module/engine/ya_engine_levels.h"
-#include "../module/engine/ya_types.h"
+
+#include "../module/engine/systems/ya_system_sprite_renderer.h"
 
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_render.h>
@@ -19,7 +22,7 @@ YA_ECS_ENGINE_SYSTEM_CREATE_VARIABLE(sprite_renderer);
 
 [[nodiscard]]
 ya_result_t
-ya_ecs_engine_system_sprite_renderer_sweeper(
+ya_ecs_engine_component_sprite_sweeper(
     YA_IN ya_ecs_component_data_t *i_component_data
 ) {
     struct ya_ecs_engine_component_sprite_data_st *data =
@@ -295,13 +298,13 @@ ya_ecs_engine_component_sprite_finalize()
     YA_ECS_ENGINE_COMPONENT_REGISTRATION_FINALIZE(
         sprite,
         struct ya_ecs_engine_component_sprite_data_st,
-        ya_ecs_engine_system_sprite_renderer_sweeper
+        ya_ecs_engine_component_sprite_sweeper
     );
 }
 
 [[nodiscard]]
 ya_result_t
-ya_ecs_engine_system_sprite_renderer_add()
+ya_ecs_engine_system_sprite_renderer_finalize_and_add()
 {
     ya_result_t returns = YA_ECS_ENGINE_SYSTEM_FINALIZE_AND_ADD(
         sprite_renderer,
