@@ -1,9 +1,15 @@
-#include "../module/engine/ecs/ya_query.h"
-#include "../module/xmva/ya_ecgen_body.h"
+/*** clib */
+#include <stdatomic.h>
+
+/*** SDL3 */
+#include <SDL3/SDL_timer.h>
+
+/*** In engine */
 #include "../module/common/ya_debug.h"
 #include "../module/common/ya_log.h"
-#include <stdatomic.h>
-#include <SDL3/SDL_timer.h>
+#include "../module/xmva/ya_ecgen_body.h"
+#include "../module/engine/ecs/ya_query.h"
+#include "../module/engine/ecs/ya_ecs.h"
 
 YA_ECGEN_BODY(
     query, QUERY,
@@ -19,7 +25,7 @@ YA_LL_DEFINE_BODY(
     entities_found, ya_ecs_entity_t);
 
 bool
-ya_ecs_entity_contains_component(
+ya_query_component_in_entity_exists(
     YA_IN ya_ecs_entity_t i_entity,
     YA_IN struct ya_ecs_component_registration_st
         i_component_registration
@@ -35,6 +41,47 @@ ya_ecs_entity_contains_component(
         ) return true;
     }
     return false;
+}
+
+[[nodiscard]]
+ya_result_t
+ya_query_component_in_entity(
+    YA_IN ya_ecs_entity_t i_entity,
+    YA_IN struct ya_ecs_component_registration_st
+        i_component_registration,
+    YA_OUT ya_ecs_component_per_entity_index_t
+        *o0_component_per_entity_index
+) {
+    ya_result_t returns = YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_UNKNOWN);
+
+    YA_DEBUG_ASSERT(
+        o0_component_per_entity_index != nullptr
+    ) {
+        returns = YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_INVALID_ARGUMENT_DATA);
+        goto on_err;
+    }
+
+    struct ya_ecs_entity_entry_st
+        entity_entry = ya_ecs_entity_array[i_entity];
+
+    for(ya_ecs_component_per_entity_index_t i = 0; i < entity_entry.component_count; i++)
+    {
+        struct ya_ecs_component_entry_st
+            component = ya_ecs_component_array[entity_entry.component_index[i]];
+
+        if(
+            component.type_uid == i_component_registration.type_uid &&
+            component.flags.destroyed != true
+        ) {
+            *o0_component_per_entity_index = i;
+            return YA_OK;
+        }
+    }
+
+    returns = YA_ERR_CODE_ONLY(YA_QUERY_ERROR_CODE_QUERY_YIELDED_NO_MATCHES);
+on_err:
+    return returns;
+
 }
 
 [[nodiscard]]
@@ -61,7 +108,6 @@ ya_query_state(
         i < YA_ECS_MAX_STATES_ALLOWED;
         i++
     ) {
-        // printf("[%ld] -> %ld == %ld\n", (int64_t)i, (int64_t)ya_ecs_state_array[i].type_uid, (int64_t)i_state.type_uid);
         if(
             ya_ecs_state_array[i].type_uid ==
                 i_state.type_uid

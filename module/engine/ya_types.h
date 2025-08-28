@@ -1,22 +1,29 @@
 #pragma once
+#include <stdint.h>
+#include "./ecs/ya_ecs.h"
+
 
 typedef struct ya_type_coord_st {
-
-    int x;
-    int y;
-
+    float x;
+    float y;
 } ya_type_coord_t;
-
-typedef struct ya_coord_type_unsigned_st {
-
-    unsigned int x;
-    unsigned int y;
-
-} ya_type_coord_unsigned_t;
+#define YA_TYPE_COORD_DEFAULT_VALUE \
+    (ya_type_coord_t) { \
+        .x = 0.0, \
+        .y = 0.0  }
 
 typedef struct ya_type_rect_st {
-
-    unsigned int width;
-    unsigned int height;
-
+    float width;
+    float height;
 } ya_type_rect_t;
+#define YA_TYPE_RECT_DEFAULT_VALUE \
+    (ya_type_rect_t) { \
+        .width  = 0, \
+        .height = 0 }
+
+typedef double ya_type_scale_t;
+#define YA_TYPE_SCALE_CLAMP(__ya_type_scale_t) \
+    (__ya_type_scale_t < (ya_type_scale_t)0.0 ? \
+        (ya_type_scale_t)0.0 : \
+            __ya_type_scale_t)
+#define YA_TYPE_SCALE_DEFAULT_VALUE (ya_type_scale_t){1.0}

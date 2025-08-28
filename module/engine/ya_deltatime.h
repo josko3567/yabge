@@ -11,6 +11,11 @@
 
 ya_result_t
 ya_dt_framerate_regulator(
-    YA_IN  uint16_t i_target_framerate,
-    YA_OUT bool  *o_continue
+    YA_IN  uint16_t i_target_framerate
 );
+
+void
+ya_dt_set_framerate(uint16_t framerate);
+
+uint16_t
+ya_dt_get_framerate();

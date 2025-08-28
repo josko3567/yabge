@@ -14,29 +14,22 @@ YA_ECGEN_TEMPLATE(
     init, INIT,
     ARGUMENT_PARSING_FAILED,
     LOGGING_INIT_FAILED,
-    SDL3_FAILURE,
     INVALID_ARGUMENTS,
     YABGE_UNINITIALZIED
 )
 
 enum yabge_context_kind {
-
     YABGE_CONTEXT_SDL3
-
 };
 
 struct ya_yabge_context_st {
-
     enum yabge_context_kind kind;
     struct {
-
         // SDL window handle...
         SDL_Window  *window_handle;
         // The surface contained by the window...
         SDL_Renderer *renderer;
-
     } sdl3;
-
 };
 
 struct ya_window_data_ast {

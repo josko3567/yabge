@@ -17,7 +17,13 @@
 #include "../module/common/ya_debug.h"
 #include "../module/common/ya_log.h"
 
+#include "../module/engine/components/ya_coord.h"
+#include "../module/engine/components/ya_scale.h"
+#include "../module/engine/components/ya_rect.h"
+#include "../module/engine/components/ya_sprite.h"
 #include "../module/engine/components/ya_destroyer.h"
+
+#include "../module/engine/states/ya_state.h"
 
 
 YA_ECGEN_BODY(
@@ -663,6 +669,9 @@ ya_ecs_component_spawn_for_entity_action_no_lock(
     ya_ecs_component_array[component_index].type_uid
         = i_component_registration_and_data.registration.type_uid;
 
+    ya_ecs_component_array[component_index].sweeper
+        = i_component_registration_and_data.registration.sweeper;
+
     // Clear component data:
 
     size_t step = ya_ecs_component_data_max_size(nullptr);
@@ -1012,6 +1021,7 @@ ya_ecs_component_destroy_action_no_lock(
     /// unless they are destroyed here they will just be extra unused memory.
     if (
         ya_ecs_entity_array[entity].component_count == 0 &&
+        // Skips needing to handle duplicate entity destruction request.
         ya_ecs_entity_array[entity].flags.destroyed == false
     ) {
         YA_LOG(
@@ -1022,6 +1032,20 @@ ya_ecs_component_destroy_action_no_lock(
 
         YA_RESULT_ON_ERR_EXT(
             ya_ecs_entity_destroy(entity),
+            result
+        ) {
+            returns = YA_RESULT_APPEND_TRACE(result);
+            goto on_err;
+        }
+    }
+
+    /*** Cleanup component data */
+    if(ya_ecs_component_array[i_component_index].sweeper != nullptr) {
+        YA_RESULT_ON_ERR_EXT(
+            ya_ecs_component_array[i_component_index].sweeper(
+                (ya_ecs_component_data_t)
+                    (ya_ecs_component_data_array + (i_component_index*step))
+            ),
             result
         ) {
             returns = YA_RESULT_APPEND_TRACE(result);
@@ -2046,6 +2070,25 @@ ya_ecs_post_init()
         "Starting post ECS init script."
     );
 
+/*** FINALIZE COMPONENTS: */
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_TRACE,
+        "Finalizing components..."
+    );
+
+    ya_ecs_engine_component_coord_finalize();
+    ya_ecs_engine_component_scale_finalize();
+    ya_ecs_engine_component_rect_finalize();
+    ya_ecs_engine_component_sprite_finalize();
+
+/*** FINALIZE SYSTEMS: */
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_TRACE,
+        "Finalizing systems..."
+    );
+
     YA_RESULT_ON_ERR_EXT(
         ya_ecs_system_delayed_entity_destroyer_add(), result
     ) {return YA_RESULT_APPEND_TRACE(result);}
@@ -2054,9 +2097,24 @@ ya_ecs_post_init()
         ya_ecs_system_delayed_component_destroyer_add() ,result
     ) {return YA_RESULT_APPEND_TRACE(result);}
 
+    YA_RESULT_ON_ERR_EXT(
+        ya_ecs_engine_system_sprite_renderer_add() ,result
+    ) {return YA_RESULT_APPEND_TRACE(result);}
+
+/*** FINALIZE STATES: */
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_TRACE,
+        "Finalizing states..."
+    );
+
+    YA_RESULT_ON_ERR_EXT(
+        ya_ecs_engine_states_finalize_and_add(), result
+    ) {return YA_RESULT_APPEND_TRACE(result);}
+
     YA_LOG(
         YA_ECS_LOG_NAMESPACE_INFO,
-        "Finished post ECS init script."
+        "Finished post ECS init script!"
     );
 
     return YA_OK;

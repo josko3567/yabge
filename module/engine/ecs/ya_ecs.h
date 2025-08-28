@@ -243,6 +243,14 @@ struct ya_ecs_entity_entry_st {
 ////// A simple set of data.
 ////// What type of data it holds can be checked with its type UID.
 
+/// The component data type, it's a `void*` simply
+/// because the size of all component data is the largest
+/// registered component data size.
+typedef void* ya_ecs_component_data_t;
+
+/// Cleans up component data upon destruction.
+typedef ya_result_t (*ya_component_data_sweeper_function_t)(ya_ecs_component_data_t*);
+
 /// A entry in the component array.
 struct ya_ecs_component_entry_st {
 
@@ -254,6 +262,8 @@ struct ya_ecs_component_entry_st {
 
     struct ya_ecs_object_shared_flags
         flags;
+
+    ya_component_data_sweeper_function_t sweeper;
 };
 
 /// A Component registration, used to spawn new Components,
@@ -265,6 +275,8 @@ struct ya_ecs_component_registration_st {
 
     ya_ecs_object_type_uid_t
         type_uid;
+
+    ya_component_data_sweeper_function_t sweeper;
 };
 
 /// Argument struct for nicer initialization arguments,
@@ -291,10 +303,8 @@ struct ya_ecs_component_registry_and_data_ast {
         *data;
 };
 
-/// The component data type, it's a `void*` simply
-/// because the size of all component data is the largest
-/// registered component data size.
-typedef void* ya_ecs_component_data_t;
+#define YA_ECS_COMPONENT_REGISTRY_AND_DATA_COUNT(__stack_allocated_component_registry_and_data) \
+    (sizeof(__stack_allocated_component_registry_and_data) / sizeof(__stack_allocated_component_registry_and_data[0]))
 
 ////// Component Registration Macros
 ////// ---
@@ -353,27 +363,31 @@ typedef void* ya_ecs_component_data_t;
 #define YA_ECS_ANY_COMPONENT_REGISTRATION_FINALIZE( \
     __component_space,    \
     __component_name,     \
-    __data_struct        \
+    __data_struct,        \
+    __sweeper_func        \
 ) \
     YA_ECS_ANY_COMPONENT_REGISTRATION_NAME(__component_space, __component_name) = \
         (struct ya_ecs_component_registration_st) \
         { \
             .type_uid  = ya_ecs_type_uid_reserver(), \
-            .data_size = sizeof(__data_struct) \
+            .data_size = sizeof(__data_struct), \
+            .sweeper   = __sweeper_func \
         }; \
     ya_ecs_component_data_max_size(&(size_t){sizeof(__data_struct)})
 
 #define YA_ECS_USER_COMPONENT_REGISTRATION_FINALIZE( \
     __component_name, \
-    __data_struct \
+    __data_struct, \
+    __sweeper_func \
 ) \
-    YA_ECS_ANY_COMPONENT_REGISTRATION_FINALIZE(user, __component_name, __data_struct)
+    YA_ECS_ANY_COMPONENT_REGISTRATION_FINALIZE(user, __component_name, __data_struct, __sweeper_func)
 
 #define YA_ECS_ENGINE_COMPONENT_REGISTRATION_FINALIZE( \
     __component_name, \
-    __data_struct \
+    __data_struct, \
+    __sweeper_func \
 ) \
-    YA_ECS_ANY_COMPONENT_REGISTRATION_FINALIZE(engine, __component_name, __data_struct)
+    YA_ECS_ANY_COMPONENT_REGISTRATION_FINALIZE(engine, __component_name, __data_struct, __sweeper_func)
 
 ////// System
 ////// ---
@@ -510,27 +524,55 @@ struct ya_ecs_state_st {
 ////// State Registration
 ////// ---
 
-#define YA_ECS_STATE_REGISTRATION_NAME(__state_name) \
-    ya_ecs_state_ ## __state_name ## _registration
+#define YA_ECS_ANY_STATE_REGISTRATION_NAME(__state_space, __state_name) \
+    ya_ecs_ ## __state_space ## _state_ ## __state_name ## _registration
 
-#define YA_ECS_STATE_REGISTRATION_VARIABLE(__state_name) \
-    struct ya_ecs_state_st YA_ECS_STATE_REGISTRATION_NAME(__state_name)
 
-#define YA_ECS_STATE_REGISTRATION_VARIABLE_HEADER(__state_name) \
-    extern YA_ECS_STATE_REGISTRATION_VARIABLE(__state_name)
+#define YA_ECS_ANY_STATE_REGISTRATION_VARIABLE(__state_space, __state_name) \
+    struct ya_ecs_state_st YA_ECS_ANY_STATE_REGISTRATION_NAME(__state_space, __state_name)
 
-#define YA_ECS_STATE_REGISTRATION_FINALIZE(__state_name, __type, __initial_value) \
-    YA_ECS_STATE_REGISTRATION_NAME(__state_name) = (struct ya_ecs_state_st) { \
+#define YA_ECS_ENGINE_STATE_REGISTRATION_VARIABLE(__state_name) \
+    YA_ECS_ANY_STATE_REGISTRATION_VARIABLE(engine, __state_name)
+
+#define YA_ECS_USER_STATE_REGISTRATION_VARIABLE(__state_name) \
+    YA_ECS_ANY_STATE_REGISTRATION_VARIABLE(user, __state_name)
+
+
+#define YA_ECS_ANY_STATE_REGISTRATION_VARIABLE_HEADER(__state_space, __state_name) \
+    extern YA_ECS_ANY_STATE_REGISTRATION_VARIABLE(__state_space, __state_name)
+
+#define YA_ECS_ENGINE_STATE_REGISTRATION_VARIABLE_HEADER(__state_name) \
+    YA_ECS_ANY_STATE_REGISTRATION_VARIABLE_HEADER(engine, __state_name)
+
+#define YA_ECS_USER_STATE_REGISTRATION_VARIABLE_HEADER(__state_name) \
+    YA_ECS_ANY_STATE_REGISTRATION_VARIABLE_HEADER(user, __state_name)
+
+
+#define YA_ECS_ANY_STATE_REGISTRATION_FINALIZE(__state_space, __state_name, __type, __initial_value) \
+    YA_ECS_ANY_STATE_REGISTRATION_NAME(__state_space, __state_name) = (struct ya_ecs_state_st) { \
         .type = __type, \
         .type_uid = ya_ecs_type_uid_reserver() \
     }; \
-    atomic_init(&YA_ECS_STATE_REGISTRATION_NAME(__state_name).value, __initial_value)
+    atomic_init(&YA_ECS_ANY_STATE_REGISTRATION_NAME(__state_space, __state_name).value, __initial_value)
 
-#define YA_ECS_STATE_REGISTRATION_FINALIZE_AND_ADD(__state_name, __type, __initial_value) \
+#define YA_ECS_ENGINE_STATE_REGISTRATION_FINALIZE(__state_name, __type, __initial_value) \
+    YA_ECS_ANY_STATE_REGISTRATION_FINALIZE(engine, __state_name, __type, __initial_value)
+
+#define YA_ECS_USER_STATE_REGISTRATION_FINALIZE(__state_name, __type, __initial_value) \
+    YA_ECS_ANY_STATE_REGISTRATION_FINALIZE(user, __state_name, __type, __initial_value)
+
+
+#define YA_ECS_ANY_STATE_REGISTRATION_FINALIZE_AND_ADD(__state_space, __state_name, __type, __initial_value) \
     ({ \
-        YA_ECS_STATE_REGISTRATION_FINALIZE(__state_name, __type, __initial_value); \
-        ya_ecs_state_add(YA_ECS_STATE_REGISTRATION_NAME(__state_name)); \
+        YA_ECS_ANY_STATE_REGISTRATION_FINALIZE(__state_space, __state_name, __type, __initial_value); \
+        ya_ecs_state_add(YA_ECS_ANY_STATE_REGISTRATION_NAME(__state_space, __state_name)); \
     })
+
+#define YA_ECS_ENGINE_STATE_REGISTRATION_FINALIZE_AND_ADD(__state_name, __type, __initial_value) \
+    YA_ECS_ANY_STATE_REGISTRATION_FINALIZE_AND_ADD(engine, __state_name, __type, __initial_value)
+
+#define YA_ECS_USER_STATE_REGISTRATION_FINALIZE_AND_ADD(__state_name, __type, __initial_value) \
+    YA_ECS_ANY_STATE_REGISTRATION_FINALIZE_AND_ADD(user, __state_name, __type, __initial_value)
 
 ////// Object Destruction Queue
 ////// ---
@@ -591,6 +633,60 @@ ya_ecs_state_array[YA_ECS_MAX_STATES_ALLOWED];
 
 extern _Atomic ya_ecs_entity_t ya_ecs_entity_array_filled;
 extern _Atomic ya_ecs_component_index_t ya_ecs_component_and_component_data_array_filled;
+
+////// ECS Object Access Functions:
+////// ---
+//////
+////// Twas getting annoying to write these down by hand
+
+#define YA_ECS_ENTITY_ENTRY_FROM_INDEX(__entity_index) \
+    (ya_ecs_entity_array[__entity_index])
+
+#define YA_ECS_ENTITY_ENTRY_POINTER_FROM_INDEX(__entity_index) \
+    (&YA_ECS_ENTITY_ENTRY_FROM_INDEX(__entity_index))
+
+#define YA_ECS_COMPONENT_ENTRY_FROM_COMPONENT_INDEX(__component_index) \
+    (ya_ecs_component_array[__component_index])
+
+#define YA_ECS_COMPONENT_ENTRY_POINTER_FROM_COMPONENT_INDEX(__component_index) \
+    (&YA_ECS_COMPONENT_ENTRY_POINTER_FROM_COMPONENT_INDEX(__component_index))
+
+#define YA_ECS_COMPONENT_DATA_FROM_COMPONENT_INDEX(__component_index, __data_type) \
+    ({ \
+        size_t step = ya_ecs_component_data_max_size(nullptr); \
+        *((__data_type*)(ya_ecs_component_data_array + (step * __component_index))); \
+    })
+
+#define YA_ECS_COMPONENT_DATA_POINTER_FROM_COMPONENT_INDEX(__component_index, __data_type) \
+    ({ \
+        size_t step = ya_ecs_component_data_max_size(nullptr); \
+        (__data_type*)(ya_ecs_component_data_array + (step * __component_index)); \
+    })
+
+#define YA_ECS_COMPONENT_INDEX_FROM_ENTITY_AND_COMPONENT_PER_ENTITY_INDEX(__entity_index, __component_per_entity_index) \
+    (ya_ecs_entity_array[__entity_index].component_index[__component_per_entity_index])
+
+#define YA_ECS_COMPONENT_FROM_ENTITY_AND_COMPONENT_PER_ENTITY_INDEX(__entity_index, __component_per_entity_index) \
+    (ya_ecs_component_array[YA_ECS_COMPONENT_INDEX_FROM_ENTITY_AND_COMPONENT_PER_ENTITY_INDEX(__entity_index, __component_per_entity_index)])
+
+#define YA_ECS_COMPONENT_POINTER_FROM_ENTITY_AND_COMPONENT_PER_ENTITY_INDEX(__entity_index, __component_per_entity_index) \
+    (&YA_ECS_COMPONENT_FROM_ENTITY_AND_COMPONENT_PER_ENTITY_INDEX(__entity_index, __component_per_entity_index))
+
+#define YA_ECS_COMPONENT_DATA_FROM_ENTITY_AND_COMPONENT_PER_ENTITY_INDEX(__entity_index, __component_per_entity_index, __data_type) \
+    ({ \
+        size_t step = ya_ecs_component_data_max_size(nullptr); \
+        *((__data_type*)(ya_ecs_component_data_array + \
+            (step * YA_ECS_COMPONENT_INDEX_FROM_ENTITY_AND_COMPONENT_PER_ENTITY_INDEX(__entity_index, __component_per_entity_index)))); \
+    })
+
+#define YA_ECS_COMPONENT_DATA_POINTER_FROM_ENTITY_AND_COMPONENT_PER_ENTITY_INDEX(__entity_index, __component_per_entity_index, __data_type) \
+    ({ \
+        size_t step = ya_ecs_component_data_max_size(nullptr); \
+        (__data_type*)(ya_ecs_component_data_array + \
+            (step * YA_ECS_COMPONENT_INDEX_FROM_ENTITY_AND_COMPONENT_PER_ENTITY_INDEX(__entity_index, __component_per_entity_index))); \
+    })
+
+
 
 [[nodiscard]]
 ya_ecs_object_type_uid_t

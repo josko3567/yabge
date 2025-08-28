@@ -50,10 +50,20 @@ YA_ECGEN_TEMPLATE(
 /// ```
 /// This is literaly the best way to do this without making it needlessly complex.
 bool
-ya_ecs_entity_contains_component(
+ya_query_component_in_entity_exists(
     YA_IN ya_ecs_entity_t i_entity,
     YA_IN struct ya_ecs_component_registration_st
         i_component_registration
+);
+
+[[nodiscard]]
+ya_result_t
+ya_query_component_in_entity(
+    YA_IN ya_ecs_entity_t i_entity,
+    YA_IN struct ya_ecs_component_registration_st
+        i_component_registration,
+    YA_OUT ya_ecs_component_per_entity_index_t
+        *o0_component_per_entity_index
 );
 
 YA_LL_DEFINE_TEMPLATE(

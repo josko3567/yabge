@@ -11,7 +11,7 @@ void _ya_result_printer(
 
     } else {
 
-#if defined(YA_DEUBG_FAT_RESULT) && YA_DEUBG_FAT_RESULT == 1
+#if defined(YA_DEBUG_FAT_RESULT) && YA_DEBUG_FAT_RESULT == 1
 
         if(result.on_err.trace_overflow)
         {

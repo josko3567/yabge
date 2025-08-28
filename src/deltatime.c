@@ -9,6 +9,10 @@
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_timer.h>
 
+#ifndef YA_DELTATIME_INITAL_FRAMERATE
+#define YA_DELTATIME_INITAL_FRAMERATE 60
+#endif
+
 #define YA_DELTATIME_LOG_NAMESPACE_INFO  "YA_DELTATIME_INFO"
 #define YA_DELTATIME_LOG_NAMESPACE_TRACE "YA_DELTATIME_TRACE"
 #define YA_DELTATIME_LOG_NAMESPACE_ERROR "YA_DELTATIME_ERROR"
@@ -16,8 +20,34 @@
 /// For framerate its bascially the frequency F in Hz, and
 /// and deltatime is T so T = 1/F
 
+_Atomic uint16_t ya_dt_framerate = YA_DELTATIME_INITAL_FRAMERATE;
+
+uint16_t
+ya_dt_get_framerate()
+{
+    return atomic_load(&ya_dt_framerate);
+}
+
+void
+ya_dt_set_framerate(uint16_t framerate)
+{
+    _Atomic uint16_t *value = &(ya_dt_framerate);
+
+    uint16_t
+        desired  = framerate,
+        expected = atomic_load(&ya_dt_framerate);
+
+    while (
+        !atomic_compare_exchange_weak(
+            value,
+            &expected,
+            desired
+        )
+    );
+}
+
 double
-ya_dt_deltatime(
+ya_dt_deltatime_from_elapsed(
     uint64_t i_elapsed_time,
     uint64_t i_frequency
 ) {
@@ -27,7 +57,7 @@ ya_dt_deltatime(
 }
 
 double
-ya_dt_framerate(
+ya_dt_framerate_from_deltatime(
     double i_deltatime
 ) {
 
@@ -38,8 +68,7 @@ ya_dt_framerate(
 
 ya_result_t
 ya_dt_framerate_regulator(
-    YA_IN  uint16_t i_target_framerate,
-    YA_OUT bool  *o_quit
+    YA_IN  uint16_t i_target_framerate
 ) {
     ya_result_t
         returns = YA_ERR_CODE_ONLY(
@@ -79,8 +108,8 @@ ya_dt_framerate_regulator(
         elapsed_time = current_time - last_time;
 
     double
-        current_deltatime = ya_dt_deltatime(elapsed_time, frequency),
-        current_framerate = ya_dt_framerate(current_deltatime);
+        current_deltatime = ya_dt_deltatime_from_elapsed(elapsed_time, frequency),
+        current_framerate = ya_dt_framerate_from_deltatime(current_deltatime);
 
     if(i_target_framerate == 0)
     {
@@ -105,8 +134,8 @@ ya_dt_framerate_regulator(
     // Update timing after sleep
     current_time = SDL_GetPerformanceCounter();
     elapsed_time = current_time - last_time;
-    current_deltatime = ya_dt_deltatime(elapsed_time, frequency);
-    current_framerate = ya_dt_framerate(current_deltatime);
+    current_deltatime = ya_dt_deltatime_from_elapsed(elapsed_time, frequency);
+    current_framerate = ya_dt_framerate_from_deltatime(current_deltatime);
 
     YA_LOG(
         YA_DELTATIME_LOG_NAMESPACE_TRACE,

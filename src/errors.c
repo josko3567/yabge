@@ -8,5 +8,7 @@ YA_ECGEN_BODY(
     ALLOCATION_FAILED,
         "A allocator (malloc, calloc, ...) returned a nullptr.",
     INVALID_ARGUMENT_DATA,
-        "Data given via. function arguments was invalid."
+        "Data given via. function arguments was invalid.",
+    SDL3_FAILURE,             
+        "A SDL3 function failed."
 )

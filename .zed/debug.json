@@ -11,6 +11,17 @@
     }
   },
   {
+    "label": "Build ECS2 Test",
+    "adapter": "CodeLLDB",
+    "program": "./bin/ecs2_test",
+    "args": ["~~log"],
+    "request": "launch",
+    "build": {
+      "command": "make",
+      "args": ["test", "-j8"]
+    }
+  },
+  {
     "label": "Build LL Test",
     "adapter": "CodeLLDB",
     "program": "./bin/ll_test",

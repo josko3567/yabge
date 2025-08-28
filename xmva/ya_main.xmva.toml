@@ -1,0 +1,71 @@
+[common]
+output  = "../module/xmva/ya_main.h"
+prefix  = "YA_MAIN_"
+repeats = 10
+
+
+
+[[definition]]
+key        = "emsg_print"
+name       = "ERROR"
+parameters = ["message"]
+expansion  = "static_assert(false, message)"
+
+[[definition]]
+key       = "emsg_unparity"
+name      = "ERROR_MESSAGE_UNPARITY"
+expansion = "\"@{prefix}: [Argument unparity]  Error code doesn't have its message pair.\""
+
+[[definition]]
+key       = "emsg_no_args"
+name      = "ERROR_MESSAGE_NO_ARGS"
+expansion = "\"@{prefix}: [No members] No member was specified for this enum type.\""
+
+[[definition]]
+key       = "argv"
+name      = "ARGV_NAME"
+expansion = "ya_argv"
+
+[[definition]]
+key       = "argc"
+name      = "ARGC_NAME"
+expansion = "ya_argc"
+
+
+[[preamble]]
+raw = """
+#include "common/ya_cli.h"
+#include "common/ya_result.h"
+#include "engine/ya_deltatime.h"
+"""
+keys = [
+    {key = "errprn",     name = {tags = ["NO_PREFIX"], string = "YA_PRINTER"}},
+    {key = "ya_on_err",  name = {tags = ["NO_PREFIX"], string = "YA_ON_ERR_EXT"}},
+    {key = "init_a1",    name = {tags = ["NO_PREFIX"], string = "(@{argc} <= 1 ? (char**){nullptr} : &(@{argv}[1]))"}},
+    {key = "init",       name = {tags = ["NO_PREFIX"], string = "@{ya_on_err}( ya_init( @{init_a1}, @{init_a2}, ${window_data} ), result ) {@{errprn}(result); return 1;}"}},
+    {key = "arg_check",  name = {tags = ["NO_PREFIX"], string = "if(@{argc} < 1) return 1"}},
+    # {key = ""}
+    {key = "main_tpl",   name = {tags = ["NO_PREFIX"], string = "int main(char *@{argv}[], int @{argc})"}},
+    {key = "main_open",  name = {tags = ["NO_PREFIX"], string = "@{main_tpl} { @{arg_check}; @{init};"}},
+    {key = "main_close", name = {tags = ["NO_PREFIX"], string = "return 1; }"}},
+]
+
+
+[core]
+xmva = "YA_MAIN"
+args = [
+    {key = "type",       name = "type"},
+    {key = "terminator", name = "terminator"},
+    {varadict = 1}
+]
+
+
+
+[[generator]]
+preamble  = "@{main_open}"
+repeat    = "$(0);"
+postamble = "@{main_close}"
+
+[generator.fallbacks]
+unparity = "@{emsg_print}(@{emsg_unparity});"
+empty    = "@{emsg_print}(@{emsg_no_args});"

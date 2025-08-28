@@ -3,6 +3,7 @@
 #include "../module/xmva/ya_ecgen_body.h"
 #include "../module/common/ya_log.h"
 #include "../module/engine/ecs/ya_ecs.h"
+#include "../module/common/ya_errors.h"
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_main.h>
@@ -17,7 +18,6 @@ YA_ECGEN_BODY(
     init, INIT,
     ARGUMENT_PARSING_FAILED,  "Failed to parse cli arguments.",
     LOGGING_INIT_FAILED,      "Failed to intialize logging.",
-    SDL3_FAILURE,             "A SDL3 function failed.",
     INVALID_ARGUMENTS,        "Arguments given to the function were invalid.",
     YABGE_UNINITIALZIED,      "Ran yabge functionality without initializing the engine."
 )
@@ -126,7 +126,7 @@ ya_init(
             SDL_GetError()
         );
 
-        return YA_ERR_CODE_FORMAT( YA_INIT_ERROR_CODE_SDL3_FAILURE,
+        return YA_ERR_CODE_FORMAT( YA_COMMON_ERROR_CODE_SDL3_FAILURE,
             "SDL_Init(...)",
             "%s",
             SDL_GetError()
@@ -149,7 +149,7 @@ ya_init(
             SDL_GetError()
         );
 
-        return YA_ERR_CODE_FORMAT( YA_INIT_ERROR_CODE_SDL3_FAILURE,
+        return YA_ERR_CODE_FORMAT( YA_COMMON_ERROR_CODE_SDL3_FAILURE,
             "SDL_CreateWindowAndRenderer(...)",
             "%s",
             SDL_GetError()
@@ -204,6 +204,8 @@ ya_uninit() {
         YA_INIT_LOG_NAMESPACE_INFO,
         "Uninitializing yabge..."
     );
+
+    ya_is_initialized_value = false;
 
     __auto_type context = ya_init_yabge_context();
     if(context->sdl3.window_handle)

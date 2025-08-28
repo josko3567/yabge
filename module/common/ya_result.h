@@ -266,10 +266,10 @@ typedef struct ya_result_st {
 
 #define YA_RESULT_IS_OK(expr)    (expr.kind == YA_RESULT_KIND_OK)
 #define YA_RESULT_IS_ERR(expr)   (expr.kind == YA_RESULT_KIND_ERROR)
-#define YA_RESULT_IS_CODE_EQUAL(expr, code) ( \
-    expr.on_err.code.name_conversion_table == code.name_conversion_table && \
-    expr.on_err.code.message_conversion_table == code.message_conversion_table && \
-    expr.on_err.code.value == code.value )
+#define YA_RESULT_IS_CODE_EQUAL(__expr, __code) ( \
+    __expr.on_err.code.name_conversion_table == __code.name_conversion_table && \
+    __expr.on_err.code.message_conversion_table == __code.message_conversion_table && \
+    __expr.on_err.code.value == __code.value )
 
 #define YA_RESULT_HAS_CODE(expr) (expr.on_err.code.value != YA_RESULT_CODE_VALUE_EMPTY)
 #define YA_RESULT_GET_CODE(expr) (expr.on_err.code.value)

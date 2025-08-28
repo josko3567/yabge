@@ -27,7 +27,7 @@ int main(int argc, char* argv[]) {
 
     SDL_Event e;
     bool quit = false;
-    while( YA_RESULT_IS_OK(ya_dt_framerate_regulator(15, &quit)) && quit == false )
+    while( YA_RESULT_IS_OK(ya_dt_framerate_regulator(15)) && quit == false )
     {
         //Get event data
         while( SDL_PollEvent( &e ) == true )

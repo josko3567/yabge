@@ -15,8 +15,8 @@ YA_ECS_USER_COMPONENT_REGISTRATION_CREATE_VARIABLE(kewl_component);
 YA_ECS_USER_COMPONENT_REGISTRATION_CREATE_VARIABLE(dup_component);
 YA_ECS_USER_COMPONENT_REGISTRATION_CREATE_VARIABLE(pool_component);
 YA_ECS_USER_SYSTEM_CREATE_VARIABLE(kewl_system);
-YA_ECS_STATE_REGISTRATION_VARIABLE(is_fooing);
-YA_ECS_STATE_REGISTRATION_VARIABLE(is_booing);
+YA_ECS_USER_STATE_REGISTRATION_VARIABLE(is_fooing);
+YA_ECS_USER_STATE_REGISTRATION_VARIABLE(is_booing);
 
 /// LUA: Comp.
 struct kewl_component_data { int i, j, k; };
@@ -32,13 +32,13 @@ main(
 {
 
     YA_ECS_USER_COMPONENT_REGISTRATION_FINALIZE(
-        kewl_component, struct kewl_component_data
+        kewl_component, struct kewl_component_data, nullptr
     );
     YA_ECS_USER_COMPONENT_REGISTRATION_FINALIZE(
-        dup_component, struct dup_component_data
+        dup_component, struct dup_component_data, nullptr
     );
     YA_ECS_USER_COMPONENT_REGISTRATION_FINALIZE(
-        pool_component, struct pool_component_data
+        pool_component, struct pool_component_data, nullptr
     );
 
     YA_RESULT_PRINTER(ya_init(
@@ -55,11 +55,11 @@ main(
         kewl_system, kewl_func, 0
     ));
 
-    YA_ECS_STATE_REGISTRATION_FINALIZE_AND_ADD(
+    YA_ECS_USER_STATE_REGISTRATION_FINALIZE_AND_ADD(
         is_fooing, YA_ECS_STATE_TYPE_I64,
         (union ya_ecs_state_value_un){.i64 = 0}
     );
-    YA_ECS_STATE_REGISTRATION_FINALIZE_AND_ADD(
+    YA_ECS_USER_STATE_REGISTRATION_FINALIZE_AND_ADD(
         is_booing, YA_ECS_STATE_TYPE_F64,
         (union ya_ecs_state_value_un){.f64 = 0.0}
     );
@@ -67,10 +67,10 @@ main(
     ya_ecs_state_value_f64_t f = 0.0;
     ya_ecs_state_value_i64_t i = 0.0;
 
-    YA_RESULT_PRINTER(ya_query_state_load_i64(ya_ecs_state_is_fooing_registration, &i));
-    YA_RESULT_PRINTER(ya_query_state_load_f64(ya_ecs_state_is_booing_registration, &f));
-    YA_RESULT_PRINTER(ya_query_state_save_i64(ya_ecs_state_is_fooing_registration, i+1));
-    YA_RESULT_PRINTER(ya_query_state_save_f64(ya_ecs_state_is_booing_registration, f+1));
+    YA_RESULT_PRINTER(ya_query_state_load_i64(ya_ecs_user_state_is_fooing_registration, &i));
+    YA_RESULT_PRINTER(ya_query_state_load_f64(ya_ecs_user_state_is_booing_registration, &f));
+    YA_RESULT_PRINTER(ya_query_state_save_i64(ya_ecs_user_state_is_fooing_registration, i+1));
+    YA_RESULT_PRINTER(ya_query_state_save_f64(ya_ecs_user_state_is_booing_registration, f+1));
 
     ya_ecs_entity_t entity[] = {0,0,0};
     YA_RESULT_PRINTER(ya_ecs_entity_spawn(
@@ -108,8 +108,8 @@ main(
     struct ya_ll_entities_found_st *entities_found = ya_ll_entities_found_spawn_node(-1);
     YA_RESULT_PRINTER(YA_QUERY_ENTITY(
         entity,
-            ya_ecs_entity_contains_component(entity, ya_ecs_user_component_kewl_component_registration) &&
-            ya_ecs_entity_contains_component(entity, ya_ecs_user_component_pool_component_registration),
+            ya_query_component_in_entity_exists(entity, ya_ecs_user_component_kewl_component_registration) &&
+            ya_query_component_in_entity_exists(entity, ya_ecs_user_component_pool_component_registration),
         entities_found
     ));
     YA_LL_FOREACH(YA_LL_NEXT(entities_found), dummy) {
