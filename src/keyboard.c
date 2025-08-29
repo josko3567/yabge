@@ -14,11 +14,11 @@
 YA_LL_DEFINE_BODY(keyboard_event_list, ya_keyboard_event_t);
 
 struct ya_ll_keyboard_event_list_st *
-ya_keyboard_event_list = nullptr;
+ya_keyboard_event_list_head = nullptr;
 
 bool
 ya_keyboard_event_list_is_initialized()
-{return ya_keyboard_event_list != nullptr;}
+{return ya_keyboard_event_list_head != nullptr;}
 
 ya_result_t
 ya_keyboard_event_list_init()
@@ -34,13 +34,13 @@ ya_keyboard_event_list_init()
             "ya_ll_keyboard_event_list_spawn_node returned a nullptr"
         );
     }
-    ya_keyboard_event_list = head;
+    ya_keyboard_event_list_head = head;
     return YA_OK;
 }
 
 [[nodiscard]]
 ya_result_t
-ya_keyboard_event_get_list(
+ya_keyboard_event_get_list_head(
     YA_OUT struct ya_ll_keyboard_event_list_st **o_head
 )
 {
@@ -59,7 +59,7 @@ ya_keyboard_event_get_list(
         return YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_ALLOCATION_FAILED);
     }
 
-    *o_head = YA_LL_NEXT(ya_keyboard_event_list);
+    *o_head = ya_keyboard_event_list_head;
     return YA_OK;
 
 }
@@ -88,7 +88,7 @@ ya_ecs_engine_system_keyboard_event_cleanup_function()
             "Listing all events in the keyboard event list..."
         );
 
-        YA_LL_FOREACH(YA_LL_NEXT(ya_keyboard_event_list), dummy)
+        YA_LL_FOREACH(YA_LL_NEXT(ya_keyboard_event_list_head), dummy)
         {
             YA_LOG(
                 YA_EVENT_ENGINE_EVENT_HANDLER_KEYPRESS_PASSTROUGH_LOG_NAMESPACE_TRACE,
@@ -98,12 +98,12 @@ ya_ecs_engine_system_keyboard_event_cleanup_function()
         }
     }
 
-    struct ya_ll_keyboard_event_list_st *head = YA_LL_NEXT(ya_keyboard_event_list);
+    struct ya_ll_keyboard_event_list_st *head = YA_LL_NEXT(ya_keyboard_event_list_head);
     if(head != nullptr)
     {
         ya_ll_keyboard_event_list_destroy_list(&head);
     }
-    YA_LL_NEXT(ya_keyboard_event_list) = nullptr;
+    YA_LL_NEXT(ya_keyboard_event_list_head) = nullptr;
 
     return YA_OK;
 }
@@ -148,7 +148,7 @@ ya_event_engine_event_handler_keypress_passtrough_function(
 
     if(
         ya_ll_keyboard_event_list_spawn_and_append_after_tail(
-            ya_keyboard_event_list, *event
+            ya_keyboard_event_list_head, *event
         ) == nullptr
     ) {
         return YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_ALLOCATION_FAILED);

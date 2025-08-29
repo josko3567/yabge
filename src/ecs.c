@@ -22,12 +22,14 @@
 #include "../module/engine/components/ya_scale.h"
 #include "../module/engine/components/ya_rect.h"
 #include "../module/engine/components/ya_sprite.h"
-#include "../module/engine/components/ya_destroyer.h"
+#include "../module/engine/components/ya_collision_box.h"
 
 #include "../module/engine/states/ya_state_quit.h"
 
+#include "../module/engine/systems/ya_system_destroyer.h"
 #include "../module/engine/systems/ya_system_sprite_renderer.h"
 #include "../module/engine/systems/ya_system_keyboard_event_cleanup.h"
+#include "../module/engine/systems/ya_system_collision_detection.h"
 
 
 YA_ECGEN_BODY(
@@ -2098,6 +2100,10 @@ ya_ecs_post_init()
     YA_RESULT_ON_ERR_EXT(
         ya_ecs_engine_system_keyboard_event_cleanup_finalize_and_add() ,result
     ) {return YA_RESULT_APPEND_TRACE(result);}
+    
+    YA_RESULT_ON_ERR_EXT(
+        ya_ecs_engine_system_collision_detection_finalize_and_add() ,result
+    ) {return YA_RESULT_APPEND_TRACE(result);}
 
 /*** FINALIZE STATES: */
 
@@ -2139,6 +2145,7 @@ ya_ecs_pre_init()
     ya_ecs_engine_component_scale_finalize();
     ya_ecs_engine_component_rect_finalize();
     ya_ecs_engine_component_sprite_finalize();
+    ya_ecs_engine_component_collision_box_finalize();
 
 
     YA_LOG(

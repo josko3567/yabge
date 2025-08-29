@@ -42,7 +42,7 @@ main(
             .data = &(struct ya_ecs_engine_component_sprite_data_st) {
                 .filepath = strdup("./test/sprites/samurai/IDLE.png"),
                 .texture  = nullptr,
-                .flags.use_image_rect = true
+                .flags.use_rect_component_for_texture_rect = true
             }
         },
         (struct ya_ecs_component_registry_and_data_ast) {
@@ -54,7 +54,7 @@ main(
         },
         (struct ya_ecs_component_registry_and_data_ast) {
             .registration = ya_ecs_engine_component_scale_registration,
-            .data = &(ya_type_scale_t){5.0}
+            .data = &(ya_type_scale_t){50.0}
         },
         (struct ya_ecs_component_registry_and_data_ast) {
             .registration = ya_ecs_engine_component_rect_registration,

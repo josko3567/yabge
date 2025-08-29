@@ -80,7 +80,8 @@ ya_ecs_engine_system_sprite_renderer_function()
         }
     }
 
-    YA_DEBUG_BLOCK {
+    YA_DEBUG_BLOCK
+    {
         size_t i = 0;
         YA_LL_FOREACH(YA_LL_NEXT(query_list), _) {i++;}
         YA_LOG(
@@ -89,7 +90,7 @@ ya_ecs_engine_system_sprite_renderer_function()
                     i);
     }
 
-    YA_LL_FOREACH(query_list, entity_node)
+    YA_LL_FOREACH(YA_LL_NEXT(query_list), entity_node)
     {
         ya_ecs_component_per_entity_index_t sprite_component_per_entity_index = 0;
         ya_ecs_entity_t current_entity_index = YA_LL_DATA(entity_node);
@@ -203,7 +204,7 @@ ya_ecs_engine_system_sprite_renderer_function()
             }
         }
 
-        if(sprite_data->flags.use_image_rect == false)
+        if(sprite_data->flags.use_rect_component_for_texture_rect == true)
         {
             YA_RESULT_ON_ERR_EXT(
                 ya_query_component_in_entity(
@@ -213,19 +214,17 @@ ya_ecs_engine_system_sprite_renderer_function()
                 ),
                 result
             ) {
-                if(
-                    !(
-                        YA_RESULT_HAS_CODE(result) &&
-                        YA_RESULT_IS_CODE_EQUAL(result, YA_QUERY_ERROR_CODE_QUERY_YIELDED_NO_MATCHES)
-                    )
-                ) {
-                    returns = YA_RESULT_APPEND_TRACE(result);
-                    goto on_err;
-                }
+                returns = YA_RESULT_APPEND_TRACE(result);
+                goto on_err;
             }
         }
         else
         {
+            YA_LOG(
+                YA_ECS_ENGINE_SYSTEM_SPRITE_RENDERER_LOG_NAMESPACE_TRACE,
+                "Getting rect from texture."
+            );
+
             if(!SDL_GetTextureSize(
                 sprite_data->texture, &rect.width, &rect.height)
             ) {
@@ -263,6 +262,37 @@ ya_ecs_engine_system_sprite_renderer_function()
                     current_entity_index, rect_component_per_entity_index, ya_type_rect_t);
 
             rect = component_rect_data;
+        }
+
+        if(sprite_data->flags.update_rect_component_with_texture_rect == true)
+        {
+
+            YA_LOG(
+                YA_ECS_ENGINE_SYSTEM_SPRITE_RENDERER_LOG_NAMESPACE_TRACE,
+                "Transfering texture rect to the entities rect component."
+            );
+
+            ya_ecs_component_per_entity_index_t
+                private_rect_component_per_entity_index = YA_ECS_COMPONENT_INDEX_UNSET_VALUE;
+
+            YA_RESULT_ON_ERR_EXT(
+                ya_query_component_in_entity(
+                    current_entity_index,
+                    ya_ecs_engine_component_rect_registration,
+                    &private_rect_component_per_entity_index
+                ),
+                result
+            ) {
+                returns = YA_RESULT_APPEND_TRACE(result);
+                goto on_err;
+            }
+
+            ya_type_rect_t *component_rect_data =
+                YA_ECS_COMPONENT_DATA_POINTER_FROM_ENTITY_AND_COMPONENT_PER_ENTITY_INDEX(
+                    current_entity_index, private_rect_component_per_entity_index, ya_type_rect_t);
+
+            component_rect_data->height = rect.height;
+            component_rect_data->width  = rect.width;
         }
 
         SDL_FRect sdl_rect = {

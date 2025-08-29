@@ -2,15 +2,6 @@
 #include "../ecs/ya_ecs.h"
 #include <SDL3/SDL_render.h>
 
-#define YA_ECS_ENGINE_SYSTEM_SPRITE_RENDERER_LOG_NAMESPACE_INFO \
-    "YA_ECS_ENGINE_SYSTEM_SPRITE_RENDERER_INFO"
-#define YA_ECS_ENGINE_SYSTEM_SPRITE_RENDERER_LOG_NAMESPACE_TRACE \
-    "YA_ECS_ENGINE_SYSTEM_SPRITE_RENDERER_TRACE"
-#define YA_ECS_ENGINE_SYSTEM_SPRITE_RENDERER_LOG_NAMESPACE_WARNING \
-    "YA_ECS_ENGINE_SYSTEM_SPRITE_RENDERER_WARNING"
-#define YA_ECS_ENGINE_SYSTEM_SPRITE_RENDERER_LOG_NAMESPACE_ERROR \
-    "YA_ECS_ENGINE_SYSTEM_SPRITE_RENDERER_ERROR"
-
 /*** COMPONENTS */
 YA_ECS_ENGINE_COMPONENT_REGISTRATION_CREATE_VARIABLE_HEADER(sprite);
 
@@ -19,7 +10,8 @@ struct ya_ecs_engine_component_sprite_data_st
     char *filepath;
     SDL_Texture *texture;
     struct {
-        bool use_image_rect;
+        bool use_rect_component_for_texture_rect;
+        bool update_rect_component_with_texture_rect;
     } flags;
 };
 
@@ -31,4 +23,3 @@ ya_ecs_engine_component_sprite_sweeper(
 
 void
 ya_ecs_engine_component_sprite_finalize();
-
