@@ -7,10 +7,12 @@
 #include "../module/engine/ya_event.h"
 #include "../module/engine/ya_render.h"
 #include "../module/engine/ya_keyboard.h"
+#include <SDL3/SDL_audio.h>
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_main.h>
 #include <SDL3/SDL_render.h>
+#include <SDL3_ttf/SDL_ttf.h>
 #include <limits.h>
 
 #define YA_INIT_LOG_NAMESPACE_ERROR "YA_INIT_ERROR"
@@ -93,6 +95,8 @@ ya_init(
         }
     }
 
+    free(arguments);
+
     /********
      * ya_log initiaization:
      ***/
@@ -153,8 +157,39 @@ ya_init(
         );
 
         return YA_ERR_CODE_FORMAT( YA_COMMON_ERROR_CODE_SDL3_FAILURE,
-            "SDL_CreateWindowAndRenderer(...)",
-            "%s",
+            "SDL_CreateWindowAndRenderer() failed...",
+            "SDL_GetError: '%s'",
+            SDL_GetError()
+        );
+    }
+
+    if(TTF_Init() == false)
+    {
+        YA_LOG(
+            YA_INIT_LOG_NAMESPACE_TRACE,
+            "TTF_Init() failed... `%s`",
+            SDL_GetError()
+        );
+
+        return YA_ERR_CODE_FORMAT( YA_COMMON_ERROR_CODE_SDL3_FAILURE,
+            "TTF_Init() failed...",
+            "SDL_GetError: '%s'",
+            SDL_GetError()
+        );
+    }
+
+    SDL_AudioSpec spec = {
+        .channels = YA_INIT_AUDIO_CHANNELS,
+        .format   = YA_INIT_AUDIO_FORMAT,
+        .freq     = YA_INIT_AUDIO_FREQUENCY
+    };
+
+    yabge_context->sdl3.audio_device = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec);
+
+    if (yabge_context->sdl3.audio_device == 0) {
+        return YA_ERR_CODE_FORMAT( YA_COMMON_ERROR_CODE_SDL3_FAILURE,
+            "SDL_OpenAudioDevice() failed...",
+            "SDL_GetError: '%s'",
             SDL_GetError()
         );
     }
@@ -253,7 +288,6 @@ ya_uninit() {
 
     ya_is_initialized_value = false;
 
-
     __auto_type context = ya_init_yabge_context();
     ya_render_clear();
 
@@ -263,8 +297,12 @@ ya_uninit() {
     if(context->sdl3.window_handle)
         SDL_DestroyWindow(context->sdl3.window_handle);
 
-    context->sdl3.window_handle  = nullptr;
-    context->sdl3.renderer = nullptr;
+    if(context->sdl3.audio_device)
+        SDL_CloseAudioDevice(context->sdl3.audio_device);
+
+    context->sdl3.window_handle = nullptr;
+    context->sdl3.renderer      = nullptr;
+    context->sdl3.audio_device  = 0;
 
     SDL_Quit();
 

@@ -18,6 +18,10 @@ YA_ECGEN_TEMPLATE(
     YABGE_UNINITIALZIED
 )
 
+#define YA_INIT_AUDIO_FREQUENCY 44100
+#define YA_INIT_AUDIO_FORMAT    SDL_AUDIO_F32
+#define YA_INIT_AUDIO_CHANNELS  2
+
 enum yabge_context_kind {
     YABGE_CONTEXT_SDL3
 };
@@ -29,6 +33,8 @@ struct ya_yabge_context_st {
         SDL_Window  *window_handle;
         // The surface contained by the window...
         SDL_Renderer *renderer;
+        /// The audio device we queue sounds to.
+        SDL_AudioDeviceID audio_device;
     } sdl3;
 };
 

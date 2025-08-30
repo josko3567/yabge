@@ -2,15 +2,15 @@
 CC = clang
 
 BASE_CFLAGS    = -Wall -Wextra -Ilib/sds --std=c2x -Wno-unused-parameter -Wno-unused-const-variable
-CFLAGS_DEBUG   = -g -fsanitize=address
+CFLAGS_DEBUG   = -g
 CFLAGS_RELEASE = -O2 -D YA_DEBUG=0
 
 LDFLAGS = -L.
 LDLIBS  = -lyabge
 
 # SDL3 flags (using pkg-config)
-SDL_CFLAGS = $(shell pkg-config --cflags sdl3) $(shell pkg-config --cflags sdl3-image)
-SDL_LIBS   = $(shell pkg-config --libs sdl3) $(shell pkg-config --libs sdl3-image)
+SDL_CFLAGS = $(shell pkg-config --cflags sdl3) $(shell pkg-config --cflags sdl3-image) $(shell pkg-config --cflags sdl3-ttf)
+SDL_LIBS   = $(shell pkg-config --libs sdl3)   $(shell pkg-config --libs sdl3-image)   $(shell pkg-config --libs sdl3-ttf)
 
 # Directories
 SRC_DIR   = src

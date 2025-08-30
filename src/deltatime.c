@@ -6,6 +6,9 @@
 #include "../module/engine/ya_deltatime.h"
 #include "../module/common/ya_log.h"
 
+#include "../module/engine/ecs/ya_query.h"
+#include "../module/engine/states/ya_state_deltatime.h"
+
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_timer.h>
 
@@ -136,6 +139,26 @@ ya_dt_framerate_regulator(
     elapsed_time = current_time - last_time;
     current_deltatime = ya_dt_deltatime_from_elapsed(elapsed_time, frequency);
     current_framerate = ya_dt_framerate_from_deltatime(current_deltatime);
+
+    YA_RESULT_ON_ERR_EXT(
+        ya_query_state_save_f64(
+            ya_ecs_engine_state_deltatime_registration,
+            (ya_ecs_state_value_f64_t)current_deltatime
+        ),
+        result
+    ) {
+        returns = YA_RESULT_APPEND_TRACE(result);
+    }
+
+    YA_RESULT_ON_ERR_EXT(
+        ya_query_state_save_f64(
+            ya_ecs_engine_state_framerate_registration,
+            (ya_ecs_state_value_f64_t)current_framerate
+        ),
+        result
+    ) {
+        returns = YA_RESULT_APPEND_TRACE(result);
+    }
 
     YA_LOG(
         YA_DELTATIME_LOG_NAMESPACE_TRACE,

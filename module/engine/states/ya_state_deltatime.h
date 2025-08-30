@@ -10,10 +10,20 @@ YA_ECS_ENGINE_STATE_REGISTRATION_VARIABLE_HEADER(framerate);
 
 [[nodiscard]]
 ya_result_t
-ya_ecs_engine_state_quit_registration_finalize_and_add();
+ya_ecs_engine_state_deltatime_registration_finalize_and_add();
 
 [[nodiscard]]
 ya_result_t
-ya_ecs_engine_state_quit_should_quit(
-    YA_OUT bool *o_result
+ya_ecs_engine_state_framerate_registration_finalize_and_add();
+
+[[nodiscard]]
+ya_result_t
+ya_ecs_engine_state_deltatime_get(
+    YA_OUT ya_ecs_state_value_f64_t *o_dt
+);
+
+[[nodiscard]]
+ya_result_t
+ya_ecs_engine_state_framerate_get(
+    YA_OUT ya_ecs_state_value_f64_t *o_dt
 );

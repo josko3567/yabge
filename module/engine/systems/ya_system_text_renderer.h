@@ -1,0 +1,22 @@
+#pragma once
+#include "../ecs/ya_ecs.h"
+
+#define YA_ECS_ENGINE_SYSTEM_TEXT_RENDERER_LOG_NAMESPACE_INFO \
+    "YA_ECS_ENGINE_SYSTEM_TEXT_RENDERER_INFO"
+#define YA_ECS_ENGINE_SYSTEM_TEXT_RENDERER_LOG_NAMESPACE_TRACE \
+    "YA_ECS_ENGINE_SYSTEM_TEXT_RENDERER_TRACE"
+#define YA_ECS_ENGINE_SYSTEM_TEXT_RENDERER_LOG_NAMESPACE_WARNING \
+    "YA_ECS_ENGINE_SYSTEM_TEXT_RENDERER_WARNING"
+#define YA_ECS_ENGINE_SYSTEM_TEXT_RENDERER_LOG_NAMESPACE_ERROR \
+    "YA_ECS_ENGINE_SYSTEM_TEXT_RENDERER_ERROR"
+
+/*** SYSTEMS */
+YA_ECS_ENGINE_SYSTEM_CREATE_VARIABLE_HEADER(text_renderer);
+
+[[nodiscard]]
+ya_result_t
+ya_ecs_engine_system_text_renderer_function();
+
+[[nodiscard]]
+ya_result_t
+ya_ecs_engine_system_text_renderer_finalize_and_add();

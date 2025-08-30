@@ -23,13 +23,19 @@
 #include "../module/engine/components/ya_rect.h"
 #include "../module/engine/components/ya_sprite.h"
 #include "../module/engine/components/ya_collision_box.h"
+#include "../module/engine/components/ya_text.h"
+#include "../module/engine/components/ya_sound.h"
 
 #include "../module/engine/states/ya_state_quit.h"
+#include "../module/engine/states/ya_state_deltatime.h"
+#include "../module/engine/states/ya_state_entities.h"
 
 #include "../module/engine/systems/ya_system_destroyer.h"
 #include "../module/engine/systems/ya_system_sprite_renderer.h"
 #include "../module/engine/systems/ya_system_keyboard_event_cleanup.h"
 #include "../module/engine/systems/ya_system_collision_detection.h"
+#include "../module/engine/systems/ya_system_text_renderer.h"
+#include "../module/engine/systems/ya_system_sound_player.h"
 
 
 YA_ECGEN_BODY(
@@ -469,7 +475,9 @@ ya_ecs_entity_array_aquire_index(
     );
 
     *o_entity = current_fill; // -1 cuz its a index
-    return YA_OK;
+
+    __auto_type result = ya_ecs_engine_state_entities_update_value_from_global();
+    return YA_RESULT_APPEND_TRACE(result);
 }
 
 [[nodiscard]]
@@ -509,7 +517,8 @@ ya_ecs_entity_array_release_index()
         "Finished. Released the index from the entity array."
     );
 
-    return YA_OK;
+    __auto_type result = ya_ecs_engine_state_entities_update_value_from_global();
+    return YA_RESULT_APPEND_TRACE(result);
 }
 
 [[nodiscard]]
@@ -557,7 +566,8 @@ ya_ecs_component_and_component_data_array_aquire_index(
 
     *o_index = current_fill;
 
-    return YA_OK;
+    __auto_type result = ya_ecs_engine_state_components_update_value_from_global();
+    return YA_RESULT_APPEND_TRACE(result);
 }
 
 [[nodiscard]]
@@ -597,7 +607,8 @@ ya_ecs_component_and_component_data_array_release_index() {
         "Finished. Released the index from the component/component data array."
     );
 
-    return YA_OK;
+    __auto_type result = ya_ecs_engine_state_components_update_value_from_global();
+    return YA_RESULT_APPEND_TRACE(result);
 }
 
 [[nodiscard]]
@@ -1097,11 +1108,17 @@ ya_ecs_component_destroy_action_no_lock(
             goto on_err;
         }
 
-        ya_ecs_component_array[i_component_index].entity
-            = ya_ecs_component_array[last_component_index].entity;
+        // ya_ecs_component_array[i_component_index].entity
+        //     = ya_ecs_component_array[last_component_index].entity;
 
-        ya_ecs_component_array[i_component_index].type_uid
-            = ya_ecs_component_array[last_component_index].type_uid ;
+        // ya_ecs_component_array[i_component_index].type_uid
+        //     = ya_ecs_component_array[last_component_index].type_uid; // TODO: OTHER SH
+
+        memcpy(
+            &(ya_ecs_component_array[i_component_index]),
+            &(ya_ecs_component_array[last_component_index]),
+            sizeof(struct ya_ecs_component_entry_st)
+        );
 
         memcpy(
             ya_ecs_component_data_array + (i_component_index*step),
@@ -1269,8 +1286,13 @@ ya_ecs_entity_destroy_action(
     if(i_entity != last_entity) {
 
         // Since memset arguments are __restrict the if statment isn't optional.
-        ya_ecs_entity_array[i_entity].component_count
-            = ya_ecs_entity_array[last_entity].component_count;
+        memcpy(
+            &ya_ecs_entity_array[i_entity],
+            &ya_ecs_entity_array[last_entity],
+            sizeof(struct ya_ecs_entity_entry_st)
+        );
+        // ya_ecs_entity_array[i_entity].component_count
+        //     = ya_ecs_entity_array[last_entity].component_count;
 
         memcpy(
             ya_ecs_entity_array[i_entity].component_index,
@@ -1740,9 +1762,6 @@ ya_ecs_state_add(
                 sizeof(struct ya_ecs_state_st)
             );
 
-            __builtin_dump_struct(&(ya_ecs_state_array[i]), printf);
-            // ya_ecs_state_array[i].type = i_state
-
             YA_LOG(
                 YA_ECS_LOG_NAMESPACE_INFO,
                 "Added state of type: `%ld` & type_uid: `%ld`, on state_index: `%ld`",
@@ -2100,10 +2119,19 @@ ya_ecs_post_init()
     YA_RESULT_ON_ERR_EXT(
         ya_ecs_engine_system_keyboard_event_cleanup_finalize_and_add() ,result
     ) {return YA_RESULT_APPEND_TRACE(result);}
-    
+
     YA_RESULT_ON_ERR_EXT(
         ya_ecs_engine_system_collision_detection_finalize_and_add() ,result
     ) {return YA_RESULT_APPEND_TRACE(result);}
+
+    YA_RESULT_ON_ERR_EXT(
+        ya_ecs_engine_system_text_renderer_finalize_and_add() ,result
+    ) {return YA_RESULT_APPEND_TRACE(result);}
+
+    YA_RESULT_ON_ERR_EXT(
+        ya_ecs_engine_system_sound_player_finalize_and_add() ,result
+    ) {return YA_RESULT_APPEND_TRACE(result);}
+
 
 /*** FINALIZE STATES: */
 
@@ -2114,6 +2142,22 @@ ya_ecs_post_init()
 
     YA_RESULT_ON_ERR_EXT(
         ya_ecs_engine_state_quit_registration_finalize_and_add(), result
+    ) {return YA_RESULT_APPEND_TRACE(result);}
+
+    YA_RESULT_ON_ERR_EXT(
+        ya_ecs_engine_state_deltatime_registration_finalize_and_add(), result
+    ) {return YA_RESULT_APPEND_TRACE(result);}
+
+    YA_RESULT_ON_ERR_EXT(
+        ya_ecs_engine_state_framerate_registration_finalize_and_add(), result
+    ) {return YA_RESULT_APPEND_TRACE(result);}
+
+    YA_RESULT_ON_ERR_EXT(
+        ya_ecs_engine_state_components_registration_finalize_and_add(), result
+    ) {return YA_RESULT_APPEND_TRACE(result);}
+
+    YA_RESULT_ON_ERR_EXT(
+        ya_ecs_engine_state_entities_registration_finalize_and_add(), result
     ) {return YA_RESULT_APPEND_TRACE(result);}
 
     YA_LOG(
@@ -2146,7 +2190,8 @@ ya_ecs_pre_init()
     ya_ecs_engine_component_rect_finalize();
     ya_ecs_engine_component_sprite_finalize();
     ya_ecs_engine_component_collision_box_finalize();
-
+    ya_ecs_engine_component_text_finalize();
+    ya_ecs_engine_component_sound_finalize();
 
     YA_LOG(
         YA_ECS_LOG_NAMESPACE_INFO,
