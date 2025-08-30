@@ -15,7 +15,7 @@ ya_render_clear()
     if(
         SDL_SetRenderDrawColor(
             ya_init_yabge_context()->sdl3.renderer,
-            0, 0, 0, 255
+            160, 222, 255, 255
         ) == false
     ) {
         return YA_ERR_CODE_FORMAT(
@@ -47,6 +47,20 @@ ya_render_update()
 {
     YA_DEBUG_ASSERT(ya_is_initialized()) {
         return YA_ERR_CODE_ONLY(YA_INIT_ERROR_CODE_YABGE_UNINITIALZIED);
+    }
+
+    if(
+        SDL_SetRenderScale(
+            ya_init_yabge_context()->sdl3.renderer,
+            1.0, 1.0
+        ) == false
+    ) {
+        return YA_ERR_CODE_FORMAT(
+            YA_COMMON_ERROR_CODE_SDL3_FAILURE,
+            "SDL_SetRenderScale failed...",
+            "SDL_GetError: '%s'",
+            SDL_GetError()
+        );
     }
 
     if(

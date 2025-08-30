@@ -15,6 +15,7 @@ struct ya_ecs_engine_component_text_data_st
         char *file;
         float pt;
         SDL_Color foreground;
+        int outline;
     } font;
 
     SDL_Surface *__text_surface;

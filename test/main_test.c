@@ -40,8 +40,10 @@ YA_ECS_USER_SYSTEM_CREATE_VARIABLE(update_score);
 YA_ECS_USER_SYSTEM_CREATE_VARIABLE(pipe_spawner);
 YA_ECS_USER_SYSTEM_CREATE_VARIABLE(pipe_destroyer);
 YA_ECS_USER_SYSTEM_CREATE_VARIABLE(pipe_mover);
+YA_ECS_USER_SYSTEM_CREATE_VARIABLE(on_lose);
 
 YA_ECS_USER_STATE_REGISTRATION_VARIABLE(score);
+YA_ECS_USER_STATE_REGISTRATION_VARIABLE(lose);
 YA_ECS_USER_STATE_REGISTRATION_VARIABLE(jumped);
 
 struct player_data
@@ -57,11 +59,11 @@ struct player_data
     } current_data;
 };
 
-ya_result_t
-ya_ecs_user_system_update_score_function()
+struct pipe_data
 {
-
-}
+    bool given_score;
+    bool is_down_pipe;
+};
 
 ya_result_t
 ya_ecs_user_system_update_player_function()
@@ -395,7 +397,10 @@ user_system_pipe_spawner_function()
     struct ya_ecs_component_registry_and_data_ast pipe_down_sprite_components[] = {
         (struct ya_ecs_component_registry_and_data_ast) {
             .registration = ya_ecs_user_component_pipe_registration,
-            .data = nullptr
+            .data = &(struct pipe_data) {
+                .is_down_pipe = true,
+                .given_score  = false
+            }
         },
         (struct ya_ecs_component_registry_and_data_ast) {
             .registration = ya_ecs_engine_component_collision_box_registration,
@@ -615,7 +620,6 @@ user_system_pipe_destroyer_function()
 
 
         if(coords->x < 0.0) {
-            printf("%s\n", __func__);
             YA_RESULT_ON_ERR_EXT(
                 ya_ecs_entity_destroy(YA_LL_DATA(entity_node)),
                 result
@@ -637,6 +641,416 @@ user_system_pipe_destroyer_function()
         return returns;
 }
 
+ya_result_t
+ya_ecs_user_system_update_score_function()
+{
+
+    ya_result_t returns = YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_UNKNOWN);
+
+    YA_LOG(
+        "MAIN",
+        "%s entered.",
+        __func__
+    );
+
+    struct ya_ll_entities_found_st *head = ya_ll_entities_found_spawn_node(
+        (ya_ecs_entity_t){YA_ECS_ENTITY_UNSET_VALUE}
+    );
+
+    if(head == nullptr)
+    {
+        returns = YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_ALLOCATION_FAILED);
+        goto on_err;
+    }
+
+    YA_RESULT_ON_ERR_EXT(
+        YA_QUERY_ENTITY(
+            entity,
+            ya_query_component_in_entity_exists(
+                entity,
+                ya_ecs_user_component_pipe_registration
+            ) &&
+            ya_query_component_in_entity_exists(
+                entity,
+                ya_ecs_engine_component_coord_registration
+            ) &&
+            ya_query_component_in_entity_exists(
+                entity,
+                ya_ecs_engine_component_rect_registration
+            ) &&
+            ya_query_component_in_entity_exists(
+                entity,
+                ya_ecs_engine_component_sprite_registration
+            ),
+            head
+        ),
+        result
+    ) {
+        if(
+            YA_RESULT_HAS_CODE(result) &&
+            YA_RESULT_IS_CODE_EQUAL(result, YA_QUERY_ERROR_CODE_QUERY_YIELDED_NO_MATCHES)
+        ) {
+            goto on_success;
+        }
+        returns = YA_RESULT_APPEND_TRACE(result);
+        goto on_err;
+    }
+
+    YA_LL_FOREACH(YA_LL_NEXT(head), entity_node)
+    {
+        ya_ecs_component_per_entity_index_t
+            coord_component_per_entity_index  = 0,
+            rect_component_per_entity_index   = 0,
+            pipe_component_per_entity_index   = 0,
+            sprite_component_per_entity_index = 0;
+
+        ya_ecs_entity_t
+            current_entity_index = YA_LL_DATA(entity_node);
+
+        YA_RESULT_ON_ERR_EXT(
+            ya_query_component_in_entity(
+                current_entity_index,
+                ya_ecs_user_component_pipe_registration,
+                &pipe_component_per_entity_index
+            ),
+            result
+        ) {
+            returns = YA_RESULT_APPEND_TRACE(result);
+            goto on_err;
+        }
+
+        __auto_type pipe_data = YA_ECS_COMPONENT_DATA_POINTER_FROM_ENTITY_AND_COMPONENT_PER_ENTITY_INDEX(
+            current_entity_index, pipe_component_per_entity_index, struct pipe_data);
+
+        if(
+            pipe_data->given_score  == true ||
+            pipe_data->is_down_pipe == false
+        ) continue;
+
+        YA_RESULT_ON_ERR_EXT(
+            ya_query_component_in_entity(
+                current_entity_index,
+                ya_ecs_engine_component_coord_registration,
+                &coord_component_per_entity_index
+            ),
+            result
+        ) {
+            returns = YA_RESULT_APPEND_TRACE(result);
+            goto on_err;
+        }
+
+        YA_RESULT_ON_ERR_EXT(
+            ya_query_component_in_entity(
+                current_entity_index,
+                ya_ecs_engine_component_rect_registration,
+                &rect_component_per_entity_index
+            ),
+            result
+        ) {
+            returns = YA_RESULT_APPEND_TRACE(result);
+            goto on_err;
+        }
+
+        __auto_type coords = YA_ECS_COMPONENT_DATA_POINTER_FROM_ENTITY_AND_COMPONENT_PER_ENTITY_INDEX(
+            current_entity_index, coord_component_per_entity_index, struct ya_type_coord_st);
+
+        __auto_type rect = YA_ECS_COMPONENT_DATA_POINTER_FROM_ENTITY_AND_COMPONENT_PER_ENTITY_INDEX(
+            current_entity_index, rect_component_per_entity_index, struct ya_type_rect_st);
+
+        if((coords->x + (rect->width / 2)) < WINDOW_WIDTH/2) {
+            pipe_data->given_score = true;
+            ya_ecs_state_value_i64_t i64 = 0;
+            YA_RESULT_ON_ERR_EXT(
+                ya_query_state_load_i64(
+                    ya_ecs_user_state_score_registration,
+                    &i64
+                ),
+                result
+            ) {
+                returns = YA_RESULT_APPEND_TRACE(result);
+                goto on_err;
+            }
+            i64++;
+            YA_RESULT_ON_ERR_EXT(
+                ya_query_state_save_i64(
+                    ya_ecs_user_state_score_registration,
+                    i64
+                ),
+                result
+            ) {
+                returns = YA_RESULT_APPEND_TRACE(result);
+                goto on_err;
+            }
+        }
+    }
+
+on_success:
+
+    if(head)
+        ya_ll_entities_found_destroy_list(&head);
+    return YA_OK;
+
+on_err:
+
+    if(head)
+        ya_ll_entities_found_destroy_list(&head);
+    return returns;
+}
+
+ya_result_t
+game_restart()
+{
+    ya_result_t returns = YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_UNKNOWN);
+
+    YA_LOG(
+        "MAIN",
+        "%s entered.",
+        __func__
+    );
+
+    struct ya_ll_entities_found_st *head = ya_ll_entities_found_spawn_node(
+        (ya_ecs_entity_t){YA_ECS_ENTITY_UNSET_VALUE}
+    );
+
+    if(head == nullptr)
+    {
+        returns = YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_ALLOCATION_FAILED);
+        goto on_err;
+    }
+
+    YA_RESULT_ON_ERR_EXT(
+        YA_QUERY_ENTITY(
+            entity,
+            ya_query_component_in_entity_exists(
+                entity,
+                ya_ecs_user_component_pipe_registration
+            ),
+            head
+        ),
+        result
+    ) {
+        if(
+            YA_RESULT_HAS_CODE(result) &&
+            YA_RESULT_IS_CODE_EQUAL(result, YA_QUERY_ERROR_CODE_QUERY_YIELDED_NO_MATCHES)
+        ) {
+            goto after_destroying_pipes;
+        }
+        returns = YA_RESULT_APPEND_TRACE(result);
+        goto on_err;
+    }
+
+    YA_LL_FOREACH(YA_LL_NEXT(head), entity_node)
+    {
+        YA_RESULT_ON_ERR_EXT(
+            ya_ecs_entity_destroy(YA_LL_DATA(entity_node)),
+            result
+        ) {
+            return YA_RESULT_APPEND_TRACE(result);
+            goto on_err;
+        }
+    }
+
+after_destroying_pipes:
+
+    ya_ll_entities_found_destroy_list(&head);
+
+    head = ya_ll_entities_found_spawn_node(
+        (ya_ecs_entity_t){YA_ECS_ENTITY_UNSET_VALUE}
+    );
+    YA_RESULT_ON_ERR_EXT(
+        YA_QUERY_ENTITY(
+            entity,
+            ya_query_component_in_entity_exists(
+                entity,
+                ya_ecs_user_component_player_registration
+            ) &&
+            ya_query_component_in_entity_exists(
+                entity,
+                ya_ecs_engine_component_coord_registration
+            ),
+            head
+        ),
+        result
+    ) {
+        returns = YA_RESULT_APPEND_TRACE(result);
+        goto on_err;
+    }
+
+    YA_LL_FOREACH(YA_LL_NEXT(head), entity_node)
+    {
+        YA_RESULT_ON_ERR_EXT(
+            ya_ecs_entity_destroy(YA_LL_DATA(entity_node)),
+            result
+        ) {
+            return YA_RESULT_APPEND_TRACE(result);
+            goto on_err;
+        }
+    }
+
+after_moving_player:
+
+    if(head)
+        ya_ll_entities_found_destroy_list(&head);
+
+on_success:
+    if(head)
+        ya_ll_entities_found_destroy_list(&head);
+    return YA_OK;
+
+on_err:
+    if(head)
+        ya_ll_entities_found_destroy_list(&head);
+    return returns;
+}
+
+ya_result_t
+ya_ecs_user_system_on_lose_function()
+{
+
+    ya_result_t returns = YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_UNKNOWN);
+
+    YA_LOG(
+        "MAIN",
+        "%s entered.",
+        __func__
+    );
+
+    struct ya_ll_entities_found_st *head = ya_ll_entities_found_spawn_node(
+        (ya_ecs_entity_t){YA_ECS_ENTITY_UNSET_VALUE}
+    );
+
+    if(head == nullptr)
+    {
+        returns = YA_ERR_CODE_ONLY(YA_COMMON_ERROR_CODE_ALLOCATION_FAILED);
+        goto on_err;
+    }
+
+    YA_RESULT_ON_ERR_EXT(
+        YA_QUERY_ENTITY(
+            entity,
+            ya_query_component_in_entity_exists(
+                entity,
+                ya_ecs_user_component_player_registration
+            ) &&
+            ya_query_component_in_entity_exists(
+                entity,
+                ya_ecs_engine_component_collision_box_registration
+            ) &&
+            ya_query_component_in_entity_exists(
+                entity,
+                ya_ecs_engine_component_coord_registration
+            ) &&
+            ya_query_component_in_entity_exists(
+                entity,
+                ya_ecs_engine_component_rect_registration
+            ),
+            head
+        ),
+        result
+    ) {
+        if(
+            YA_RESULT_HAS_CODE(result) &&
+            YA_RESULT_IS_CODE_EQUAL(result, YA_QUERY_ERROR_CODE_QUERY_YIELDED_NO_MATCHES)
+        ) {
+            goto on_success;
+        }
+        returns = YA_RESULT_APPEND_TRACE(result);
+        goto on_err;
+    }
+
+    YA_LL_FOREACH(YA_LL_NEXT(head), entity_node)
+    {
+        ya_ecs_component_per_entity_index_t
+            collision_component_per_entity_index = 0,
+            coord_component_per_entity_index     = 0,
+            rect_component_per_entity_index      = 0;
+
+        ya_ecs_entity_t
+            current_entity_index = YA_LL_DATA(entity_node);
+
+        YA_RESULT_ON_ERR_EXT(
+            ya_query_component_in_entity(
+                current_entity_index,
+                ya_ecs_engine_component_collision_box_registration,
+                &collision_component_per_entity_index
+            ),
+            result
+        ) {
+            returns = YA_RESULT_APPEND_TRACE(result);
+            goto on_err;
+        }
+
+
+        YA_RESULT_ON_ERR_EXT(
+            ya_query_component_in_entity(
+                current_entity_index,
+                ya_ecs_engine_component_coord_registration,
+                &coord_component_per_entity_index
+            ),
+            result
+        ) {
+            returns = YA_RESULT_APPEND_TRACE(result);
+            goto on_err;
+        }
+
+
+        YA_RESULT_ON_ERR_EXT(
+            ya_query_component_in_entity(
+                current_entity_index,
+                ya_ecs_engine_component_rect_registration,
+                &rect_component_per_entity_index
+            ),
+            result
+        ) {
+            returns = YA_RESULT_APPEND_TRACE(result);
+            goto on_err;
+        }
+
+
+        __auto_type collision = YA_ECS_COMPONENT_DATA_POINTER_FROM_ENTITY_AND_COMPONENT_PER_ENTITY_INDEX(
+            current_entity_index, collision_component_per_entity_index, struct ya_ecs_engine_component_collision_box_data_st);
+
+        __auto_type coord = YA_ECS_COMPONENT_DATA_POINTER_FROM_ENTITY_AND_COMPONENT_PER_ENTITY_INDEX(
+            current_entity_index, coord_component_per_entity_index, struct ya_type_coord_st);
+
+        __auto_type rect = YA_ECS_COMPONENT_DATA_POINTER_FROM_ENTITY_AND_COMPONENT_PER_ENTITY_INDEX(
+            current_entity_index, rect_component_per_entity_index, struct ya_type_rect_st);
+
+        if(
+            YA_LL_NEXT(collision->collided_entites) != nullptr ||
+            coord->y <= 0 ||
+            coord->y + ((13*COMMON_SCALE)/2) >= WINDOW_HEIGHT
+        ) {
+
+
+
+
+            break;
+            // YA_RESULT_ON_ERR_EXT(
+            //     ya_query_state_save_i64(
+            //         ya_ecs_engine_state_quit_registration,
+            //         YA_ECS_ENGINE_STATE_QUIT_VALUE_QUIT
+            //     ),
+            //     result
+            // ) {
+            //     returns = YA_RESULT_APPEND_TRACE(result);
+            //     goto on_err;
+            // }
+        }
+    }
+
+on_success:
+
+    if(head)
+        ya_ll_entities_found_destroy_list(&head);
+    return YA_OK;
+
+on_err:
+
+    if(head)
+        ya_ll_entities_found_destroy_list(&head);
+    return returns;
+}
 
 YA_MAIN_ENTRY {
 
@@ -653,7 +1067,7 @@ YA_MAIN_ENTRY {
 
     YA_ECS_USER_COMPONENT_REGISTRATION_FINALIZE(
         pipe,
-        void*,
+        struct pipe_data,
         nullptr
     );
 
@@ -680,8 +1094,32 @@ YA_MAIN_ENTRY {
 
     YA_RESULT_ON_ERR_EXT(
         YA_ECS_USER_SYSTEM_FINALIZE_AND_ADD(
+            on_lose,
+            ya_ecs_user_system_on_lose_function,
+            1
+        ),
+        result
+    ) {
+        YA_RESULT_PRINTER(result);
+        return 1;
+    }
+
+    YA_RESULT_ON_ERR_EXT(
+        YA_ECS_USER_SYSTEM_FINALIZE_AND_ADD(
             update_player,
             ya_ecs_user_system_update_player_function,
+            1
+        ),
+        result
+    ) {
+        YA_RESULT_PRINTER(result);
+        return 1;
+    }
+
+    YA_RESULT_ON_ERR_EXT(
+        YA_ECS_USER_SYSTEM_FINALIZE_AND_ADD(
+            update_score,
+            ya_ecs_user_system_update_score_function,
             1
         ),
         result
@@ -734,6 +1172,18 @@ YA_MAIN_ENTRY {
     YA_RESULT_ON_ERR_EXT(
         YA_ECS_USER_STATE_REGISTRATION_FINALIZE_AND_ADD(
             jumped,
+            YA_ECS_STATE_TYPE_I64,
+            (union ya_ecs_state_value_un){.i64 = 0}
+        ),
+        result
+    ) {
+        YA_RESULT_PRINTER(result);
+        return 1;
+    }
+
+    YA_RESULT_ON_ERR_EXT(
+        YA_ECS_USER_STATE_REGISTRATION_FINALIZE_AND_ADD(
+            score,
             YA_ECS_STATE_TYPE_I64,
             (union ya_ecs_state_value_un){.i64 = 0}
         ),
@@ -808,18 +1258,21 @@ YA_MAIN_ENTRY {
         (struct ya_ecs_component_registry_and_data_ast) {
             .registration = ya_ecs_engine_component_text_registration,
             .data = &(struct ya_ecs_engine_component_text_data_st) {
-                .format = strdup("Framerate: %S\nEntities: %S\nComponents: %S\n"),
+                .format = strdup("Framerate: %S\nEntities: %S\nComponents: %S\nJumped: %S\nScore: %S"),
                 .args = {
                     ya_ecs_engine_state_framerate_registration,
                     ya_ecs_engine_state_entities_registration,
-                    ya_ecs_engine_state_components_registration
+                    ya_ecs_engine_state_components_registration,
+                    ya_ecs_user_state_jumped_registration,
+                    ya_ecs_user_state_score_registration
                 },
                 .font = {
                     .file = strdup("./test/fonts/Inconsolata-Regular.ttf"),
                     .foreground = (SDL_Color) {
-                        .a = 0, .r = 255, .g = 255, .b = 255
+                        .a = 0, .r = 0, .g = 0, .b = 0
                     },
-                    .pt = 22
+                    .pt = 22,
+                    .outline = 0
                 }
             }
         },
@@ -849,7 +1302,7 @@ YA_MAIN_ENTRY {
         (struct ya_ecs_component_registry_and_data_ast) {
             .registration = ya_ecs_engine_component_sound_registration,
             .data = &(struct ya_ecs_engine_component_sound_data_st) {
-                .audio_file = strdup("./test/sounds/flappy_whoosh.wav"),
+                .audio_file = strdup("./test/sounds/flappy_whoosh_short.wav"),
                 .trigger = ya_ecs_user_state_jumped_registration
             }
         },
@@ -867,8 +1320,30 @@ YA_MAIN_ENTRY {
         return 1;
     }
 
+    struct ya_ecs_component_registry_and_data_ast score_up_components[] = {
+        (struct ya_ecs_component_registry_and_data_ast) {
+            .registration = ya_ecs_engine_component_sound_registration,
+            .data = &(struct ya_ecs_engine_component_sound_data_st) {
+                .audio_file = strdup("./test/sounds/score_up_low_vol.wav"),
+                .trigger = ya_ecs_user_state_score_registration
+            }
+        },
+    };
 
-    ya_dt_set_framerate(1000);
+    YA_RESULT_ON_ERR_EXT(
+        ya_ecs_entity_spawn(
+            score_up_components,
+            YA_ECS_COMPONENT_REGISTRY_AND_DATA_COUNT(score_up_components),
+            nullptr
+        ),
+        result
+    ) {
+        YA_RESULT_PRINTER(result);
+        return 1;
+    }
+
+
+    ya_dt_set_framerate(50000);
 
     YA_MAIN_LOOP {
         bool quit;
@@ -880,7 +1355,6 @@ YA_MAIN_ENTRY {
             return 1;
         }
         if(quit) {
-            printf("we quit!\n");
             break;
         }
     }

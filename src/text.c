@@ -361,6 +361,8 @@ ya_ecs_engine_system_text_renderer_function()
             goto on_err;
         }
 
+        TTF_SetFontOutline(font, text_data->font.outline);
+
         if(text_data->__text_surface) {
             SDL_DestroySurface(text_data->__text_surface);
             text_data->__text_surface = nullptr;

@@ -15,6 +15,7 @@
 
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_render.h>
+#include <SDL3/SDL_surface.h>
 #include <SDL3_image/SDL_image.h>
 
 YA_ECS_ENGINE_COMPONENT_REGISTRATION_CREATE_VARIABLE(sprite);
@@ -142,11 +143,24 @@ ya_ecs_engine_system_sprite_renderer_function()
             );
 
             SDL_Texture *texture = IMG_LoadTexture(context->sdl3.renderer, sprite_data->filepath);
+
             if(texture == nullptr)
             {
                 returns = YA_ERR_CODE_FORMAT(
                     YA_COMMON_ERROR_CODE_SDL3_FAILURE,
                     "IMG_LoadTexture failed...",
+                    "SDL_GetError: '%s'",
+                    SDL_GetError()
+                );
+                goto on_err;
+            }
+
+            if(
+                SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST) == false
+            ) {
+                returns = YA_ERR_CODE_FORMAT(
+                    YA_COMMON_ERROR_CODE_SDL3_FAILURE,
+                    "SDL_SetTextureScaleMode failed...",
                     "SDL_GetError: '%s'",
                     SDL_GetError()
                 );

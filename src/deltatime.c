@@ -114,17 +114,6 @@ ya_dt_framerate_regulator(
         current_deltatime = ya_dt_deltatime_from_elapsed(elapsed_time, frequency),
         current_framerate = ya_dt_framerate_from_deltatime(current_deltatime);
 
-    if(i_target_framerate == 0)
-    {
-        YA_LOG(
-            YA_DELTATIME_LOG_NAMESPACE_TRACE,
-                "Framerate: %lf",
-                    current_framerate);
-
-        last_time = current_time;
-        return YA_OK;
-    }
-
     double target_frametime = 1.0 / (double)i_target_framerate;
 
     // Pajkiti ostatak vremena
