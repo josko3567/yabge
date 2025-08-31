@@ -273,17 +273,17 @@ ya_ecs_engine_system_collision_detection_function()
             goto on_err;
         }
 
-        // YA_DEBUG_BLOCK
-        // {
-        //     SDL_SetRenderDrawColor(ya_init_yabge_context()->sdl3.renderer,
-        //         123, 99, 56, 122);
-        //     SDL_RenderFillRect(ya_init_yabge_context()->sdl3.renderer, &(SDL_FRect){
-        //         .x = coord->x,
-        //         .y = coord->y,
-        //         .w = collision_box->rect.width,
-        //         .h = collision_box->rect.height
-        //     });
-        // }
+        YA_DEBUG_BLOCK
+        {
+            SDL_SetRenderDrawColor(ya_init_yabge_context()->sdl3.renderer,
+                123, 99, 56, 122);
+            SDL_RenderFillRect(ya_init_yabge_context()->sdl3.renderer, &(SDL_FRect){
+                .x = coord->x,
+                .y = coord->y,
+                .w = collision_box->rect.width,
+                .h = collision_box->rect.height
+            });
+        }
 
         YA_LL_FOREACH(YA_LL_NEXT(entity_node), comparison_entity_node)
         {
