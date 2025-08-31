@@ -857,24 +857,24 @@ after_destroying_pipes:
     head = ya_ll_entities_found_spawn_node(
         (ya_ecs_entity_t){YA_ECS_ENTITY_UNSET_VALUE}
     );
-    YA_RESULT_ON_ERR_EXT(
-        YA_QUERY_ENTITY(
-            entity,
-            ya_query_component_in_entity_exists(
-                entity,
-                ya_ecs_user_component_player_registration
-            ) &&
-            ya_query_component_in_entity_exists(
-                entity,
-                ya_ecs_engine_component_coord_registration
-            ),
-            head
-        ),
-        result
-    ) {
-        returns = YA_RESULT_APPEND_TRACE(result);
-        goto on_err;
-    }
+    // YA_RESULT_ON_ERR_EXT(
+    //     YA_QUERY_ENTITY(
+    //         entity,
+    //         ya_query_component_in_entity_exists(
+    //             entity,
+    //             ya_ecs_user_component_player_registration
+    //         ) &&
+    //         ya_query_component_in_entity_exists(
+    //             entity,
+    //             ya_ecs_engine_component_coord_registration
+    //         ),
+    //         head
+    //     ),
+    //     result
+    // ) {
+    //     returns = YA_RESULT_APPEND_TRACE(result);
+    //     goto on_err;
+    // }
 
     YA_LL_FOREACH(YA_LL_NEXT(head), entity_node)
     {
@@ -1025,17 +1025,17 @@ ya_ecs_user_system_on_lose_function()
 
 
 
-            break;
-            // YA_RESULT_ON_ERR_EXT(
-            //     ya_query_state_save_i64(
-            //         ya_ecs_engine_state_quit_registration,
-            //         YA_ECS_ENGINE_STATE_QUIT_VALUE_QUIT
-            //     ),
-            //     result
-            // ) {
-            //     returns = YA_RESULT_APPEND_TRACE(result);
-            //     goto on_err;
-            // }
+            // break;
+            YA_RESULT_ON_ERR_EXT(
+                ya_query_state_save_i64(
+                    ya_ecs_engine_state_quit_registration,
+                    YA_ECS_ENGINE_STATE_QUIT_VALUE_QUIT
+                ),
+                result
+            ) {
+                returns = YA_RESULT_APPEND_TRACE(result);
+                goto on_err;
+            }
         }
     }
 
