@@ -1,6 +1,3 @@
 [submodule "xmva"]
 	path = lib/xmva
 	url = https://github.com/josko3567/xmva.git
-[submodule "sds"]
-	path = lib/sds
-	url = https://github.com/antirez/sds.git
