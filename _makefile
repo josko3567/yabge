@@ -3,7 +3,7 @@ CC = clang
 
 BASE_CFLAGS    = -Wall -Wextra -Ilib/sds --std=c2x -Wno-unused-parameter -Wno-unused-const-variable
 CFLAGS_DEBUG   = -g
-CFLAGS_RELEASE = -O2 -D YA_DEBUG=0
+CFLAGS_RELEASE = -O3 -D YA_DEBUG=0
 
 LDFLAGS = -L.
 LDLIBS  = -lyabge
@@ -45,6 +45,10 @@ debug: $(LIB_NAME)
 
 test: CFLAGS = $(BASE_CFLAGS) $(CFLAGS_DEBUG)
 test: $(TEST_BINS)
+
+test_release: CFLAGS = $(BASE_CFLAGS) $(CFLAGS_RELEASE)
+test_release: $(TEST_BINS)
+
 
 # Create build and bin directories if they don't exist
 $(BUILD_DIR):

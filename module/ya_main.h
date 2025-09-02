@@ -90,17 +90,3 @@
     )
         // render_result = ya_render_update() \
     )
-
-    // && \
-    // ({ \
-    //     ya_ecs_state_value_i64_t quit = 0; \
-    //     YA_RESULT_ON_ERR_EXT( \
-    //         ya_query_state_load_i64(ya_ecs_engine_state_quit_registration, &quit), \
-    //         result \
-    //     ) { \
-    //         YA_RESULT_PRINTER(result); \
-    //     } \
-    //     quit; \
-    // }) != 1\
-    // && \
-    // YA_RESULT_IS_OK(result) \

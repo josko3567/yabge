@@ -11,7 +11,7 @@ int main(int argc, char* argv[]) {
     // printf("%x", (int)c %2);
 
     __auto_type result = ya_init(
-        argc < 1 ? (char**){nullptr} : &(argv[1]),
+        argc < 1 ? (const char**){nullptr} : (const char**)&(argv[1]),
         argc - 1 < 0 ? 0 : argc - 1,
         (struct ya_window_data_ast){
             .size = {

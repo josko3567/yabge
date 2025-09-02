@@ -259,8 +259,8 @@ user_system_pipe_spawner_function()
     static bool first_call = true;
 
     const char
-        *filename_pipe_down = "./test/sprites/floppa/pipe_facing_down.png",
-        *filename_pipe_up   = "./test/sprites/floppa/pipe_facing_up.png";
+        *filename_pipe_down = "../../test/sprites/floppa/pipe_facing_down.png",
+        *filename_pipe_up   = "../../test/sprites/floppa/pipe_facing_up.png";
 
 
     static SDL_FRect
@@ -1220,7 +1220,7 @@ YA_MAIN_ENTRY {
         (struct ya_ecs_component_registry_and_data_ast) {
             .registration = ya_ecs_engine_component_sprite_registration,
             .data = &(struct ya_ecs_engine_component_sprite_data_st) {
-                .filepath = strdup("./test/sprites/floppa/floppa_flopper.png"),
+                .filepath = strdup("../../test/sprites/floppa/floppa_flopper.png"),
                 .texture  = nullptr,
                 .flags.update_rect_component_with_texture_rect = true
             }
@@ -1267,7 +1267,7 @@ YA_MAIN_ENTRY {
                     ya_ecs_user_state_score_registration
                 },
                 .font = {
-                    .file = strdup("./test/fonts/Inconsolata-Regular.ttf"),
+                    .file = strdup("../../test/fonts/Inconsolata-Regular.ttf"),
                     .foreground = (SDL_Color) {
                         .a = 0, .r = 0, .g = 0, .b = 0
                     },
@@ -1302,7 +1302,7 @@ YA_MAIN_ENTRY {
         (struct ya_ecs_component_registry_and_data_ast) {
             .registration = ya_ecs_engine_component_sound_registration,
             .data = &(struct ya_ecs_engine_component_sound_data_st) {
-                .audio_file = strdup("./test/sounds/flappy_whoosh_short.wav"),
+                .audio_file = strdup("../../test/sounds/flappy_whoosh_short.wav"),
                 .trigger = ya_ecs_user_state_jumped_registration
             }
         },
@@ -1324,7 +1324,7 @@ YA_MAIN_ENTRY {
         (struct ya_ecs_component_registry_and_data_ast) {
             .registration = ya_ecs_engine_component_sound_registration,
             .data = &(struct ya_ecs_engine_component_sound_data_st) {
-                .audio_file = strdup("./test/sounds/score_up_low_vol.wav"),
+                .audio_file = strdup("../../test/sounds/score_up_low_vol.wav"),
                 .trigger = ya_ecs_user_state_score_registration
             }
         },
@@ -1343,7 +1343,7 @@ YA_MAIN_ENTRY {
     }
 
 
-    ya_dt_set_framerate(50000);
+    ya_dt_set_framerate(240);
 
     YA_MAIN_LOOP {
         bool quit;

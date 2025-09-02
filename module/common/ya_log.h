@@ -2,7 +2,7 @@
 /// It's not that different, but in Source 2 for example, logs are differentiated by namespace, probably
 /// due to the complexity of the engine but i think thats pretty cool, since logs are long and the namespace
 /// will make finding a specific log super easy.
-/// Source: https://developer.valvesoftware.com/wiki/Valve_Console 
+/// Source: https://developer.valvesoftware.com/wiki/Valve_Console
 #pragma once
 #include <stdatomic.h>
 
@@ -13,8 +13,8 @@
 #include "../xmva/ya_ecgen_template.h"
 
 YA_ECGEN_TEMPLATE(
-    log, 
-    LOG, 
+    log,
+    LOG,
     SET_LOGGING_FILE_FAILED
 )
 
@@ -25,14 +25,14 @@ ya_log_result_t ya_set_logging_stream(YA_IN char* i0_stream);
 SDL_IOStream* ya_get_logging_stream(void);
 
 #define YA_LOG_ACTIVE (ya_is_logging_enabled())
-#define YA_LOG_IF_ACTIVE if(YA_LOG_ACTIVE)
+#define YA_LOG_IF_ACTIVE if(YA_DEBUG && YA_LOG_ACTIVE)
 
 __attribute__((format(printf, 3, 4)))
-void 
+void
 ya_log(
-    YA_IN const char* __restrict i_function, 
-    YA_IN const char* __restrict i_namespace, 
-    YA_IN const char* __restrict i_fmt, 
+    YA_IN const char* __restrict i_function,
+    YA_IN const char* __restrict i_namespace,
+    YA_IN const char* __restrict i_fmt,
     ...
 ) __attribute__((nonnull (1, 2, 3)));
 

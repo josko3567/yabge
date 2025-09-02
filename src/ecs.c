@@ -1921,6 +1921,7 @@ ya_ecs_system_run_all_systems()
     ) {
         __auto_type
             true_i = YA_ECS_RELATIVE_TO_TRUE_SYSTEM_LEVEL_INDEX_FAST(i);
+
         ya_result_t
             returns = YA_ERR_CODE_ONLY(
                 YA_COMMON_ERROR_CODE_UNKNOWN);
@@ -1951,6 +1952,11 @@ ya_ecs_system_run_all_systems()
             return returns;
         }
     }
+
+    YA_LOG(
+        YA_ECS_LOG_NAMESPACE_INFO,
+        "Finished running all systems!"
+    );
 
     return YA_OK;
 }
@@ -2062,7 +2068,6 @@ ya_ecs_init()
     ) {
 
         __auto_type index = YA_ECS_RELATIVE_TO_TRUE_SYSTEM_LEVEL_INDEX_FAST(i);
-        // printf("%ld -> %ld\n", (int64_t)i, (int64_t)index);
         ya_ecs_system_levels[index] = ya_ll_system_list_spawn_node((struct ya_ecs_system_st) {0});
 
         if(ya_ecs_system_levels[index] == nullptr) {

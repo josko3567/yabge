@@ -22,7 +22,7 @@ main(
     }
 
     __auto_type result = ya_init(
-        argc < 1 ? (char**){nullptr} : &(argv[1]),
+        argc < 1 ? (const char**){nullptr} : &(argv[1]),
         argc - 1 < 0 ? 0 : argc - 1,
         (struct ya_window_data_ast){
             .size = {
