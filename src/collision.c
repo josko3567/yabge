@@ -12,6 +12,7 @@
 #include <SDL3/SDL_rect.h>
 
 YA_LL_DEFINE_BODY(collided_entities, ya_ecs_entity_t);
+
 YA_ECS_ENGINE_COMPONENT_REGISTRATION_CREATE_VARIABLE(collision_box);
 
 ya_result_t
