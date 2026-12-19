@@ -3,6 +3,7 @@
 #include <assert.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <stdbool.h>
 #include "ya_debug.h"
 
 /// Kind of result we can recive, for

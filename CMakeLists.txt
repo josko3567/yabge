@@ -1,70 +1,118 @@
-cmake_minimum_required(VERSION 3.15.0)
-project(yabge C)
+cmake_minimum_required(VERSION 4.4.4)
 
-# Set C standard
-set(CMAKE_C_STANDARD 23)
-set(CMAKE_C_STANDARD_REQUIRED ON)
-set(CMAKE_C_EXTENSIONS OFF)
+# Starting on version 0.0.1, date 19.12.2026.
+project(yabge
+  VERSION 0.0.1
+  LANGUAGES C CXX
+)
 
-# Default build type (Release if not specified)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 
-# Base compiler flags (common to both debug and release)
+set(CMAKE_C_STANDARD 23)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS ON)
+
 set(BASE_CFLAGS -Wall)
 
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${BASE_CFLAGS} -g")
     add_definitions(-DYA_DEBUG=1)
 else()
-    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${BASE_CFLAGS} -O3")
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${BASE_CFLAGS} -O2")
     add_definitions(-DYA_DEBUG=0)
 endif()
 
-# Find SDL3 packages
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(SDL3 REQUIRED sdl3)
-pkg_check_modules(SDL3_IMAGE REQUIRED sdl3-image)
-pkg_check_modules(SDL3_TTF REQUIRED sdl3-ttf)
-
-# Combine SDL flags
-set(SDL_CFLAGS ${SDL3_CFLAGS} ${SDL3_IMAGE_CFLAGS} ${SDL3_TTF_CFLAGS})
-set(SDL_LIBS ${SDL3_LIBRARIES} ${SDL3_IMAGE_LIBRARIES} ${SDL3_TTF_LIBRARIES})
-
-# Add SDS as a subdirectory (uses its own CMake build system)
 add_subdirectory(lib/sds)
+include(FetchContent)
 
-# Include directories
-include_directories(lib/sds)
+set(BUILD_SHARED_LIBS ON  CACHE BOOL "" FORCE)
+set(SDL_SHARED        ON  CACHE BOOL "" FORCE)
+set(SDL_STATIC        OFF CACHE BOOL "" FORCE)
+set(SDLTTF_VENDORED   ON  CACHE BOOL "" FORCE)
 
-# Main library sources
-file(GLOB SRCS src/*.c)
+# Copy over SDL3 and related libraries.
+FetchContent_Declare(
+  SDL3
+  GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+  GIT_TAG release-3.4.22
+  GIT_SHALLOW TRUE
+)
 
-# Main library
-add_library(yabge STATIC ${SRCS})
-target_include_directories(yabge PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/lib/sds)
-target_compile_options(yabge PRIVATE ${SDL_CFLAGS})
-target_link_libraries(yabge PRIVATE sds ${SDL_LIBS})
+FetchContent_MakeAvailable(SDL3)
 
-# Tests
-file(GLOB TEST_SRCS test/*.c)
+FetchContent_Declare(
+  SDL3_image
+  GIT_REPOSITORY https://github.com/libsdl-org/SDL_image.git
+  GIT_TAG release-3.4.10
+  GIT_SHALLOW TRUE
+)
 
-foreach(test_src ${TEST_SRCS})
-    get_filename_component(test_name ${test_src} NAME_WE)
+FetchContent_MakeAvailable(SDL3_image)
 
-    add_executable(${test_name} ${test_src})
-    target_include_directories(${test_name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/lib/sds)
-    target_compile_options(${test_name} PRIVATE ${SDL_CFLAGS})
-    target_link_libraries(${test_name} yabge sds ${SDL_LIBS})
+FetchContent_Declare(
+  SDL3_ttf
+  GIT_REPOSITORY https://github.com/libsdl-org/SDL_ttf.git
+  GIT_TAG release-3.2.2
+  GIT_SHALLOW TRUE
+)
 
-    # Install tests to bin directory
-    set_target_properties(${test_name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
-endforeach()
+FetchContent_MakeAvailable(SDL3_ttf)
 
-# Create bin directory if it doesn't exist
-file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+file(GLOB_RECURSE YABGE_SOURCES CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/*.c"
+)
 
-# Installation (optional)
-install(TARGETS yabge sds DESTINATION lib)
-install(DIRECTORY src/ DESTINATION include FILES_MATCHING PATTERN "*.h")
+add_library(${CMAKE_PROJECT_NAME} STATIC)
+
+target_sources(${CMAKE_PROJECT_NAME}
+  PRIVATE
+    ${YABGE_SOURCES}
+)
+
+target_include_directories(${CMAKE_PROJECT_NAME}
+  PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/module
+)
+
+target_compile_definitions(${CMAKE_PROJECT_NAME}
+  PUBLIC
+    SDL_MAIN_HANDLED
+)
+
+target_link_libraries(${CMAKE_PROJECT_NAME}
+  PUBLIC
+    sds
+  PRIVATE
+    SDL3::SDL3-shared
+    SDL3_image::SDL3_image
+    SDL3_ttf::SDL3_ttf
+)
+
+add_executable(main_test test/main_test.c)
+
+if(WIN32)
+  add_custom_command(TARGET main_test POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+          $<TARGET_FILE:SDL3_image::SDL3_image>
+          $<TARGET_FILE_DIR:main_test>
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+          $<TARGET_FILE:SDL3_ttf::SDL3_ttf>
+          $<TARGET_FILE_DIR:main_test>
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+          $<TARGET_FILE:SDL3::SDL3>
+          $<TARGET_FILE_DIR:main_test>
+      VERBATIM
+  )
+endif()
+
+target_link_libraries(main_test
+  PRIVATE
+    ${CMAKE_PROJECT_NAME}
+    SDL3::SDL3
+    SDL3_image::SDL3_image
+    SDL3_ttf::SDL3_ttf
+)

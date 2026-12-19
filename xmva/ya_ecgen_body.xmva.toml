@@ -87,7 +87,7 @@ empty    = "@{emsg_print}(@{emsg_no_args});"
 
 
 [[generator]]
-preamble  = "/* NOLINT */struct ya_result_code_st @{ec_exp_func}(enum @{ec_enum} value){ constexpr struct ya_result_code_st table[] = { "
+preamble  = "/* NOLINT */struct ya_result_code_st @{ec_exp_func}(enum @{ec_enum} value){ struct ya_result_code_st table[] = { "
 repeat    = "[@{ec_member}] = @{ec_body}$[, ]"
 postamble = " }; assert((size_t)value >= 0 && (size_t)value < sizeof(table) / sizeof(struct ya_result_code_st)); return table[value]; } "
 [generator.fallbacks]

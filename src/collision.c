@@ -306,7 +306,7 @@ ya_ecs_engine_system_collision_detection_function()
             ) {
                 YA_LOG(
                     YA_ECS_ENGINE_SYSTEM_COLLISION_DETECTION_LOG_NAMESPACE_TRACE,
-                    "Collision detected between entities %ld & %ld",
+                    "Collision detected between entities %lld & %lld",
                     (int64_t)YA_LL_DATA(entity_node), (int64_t)YA_LL_DATA(comparison_entity_node)
                 );
 

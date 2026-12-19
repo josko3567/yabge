@@ -8,7 +8,7 @@
 #include "../module/xmva/ya_cli_value_kind_body.h"
 #include "../module/xmva/ya_ecgen_body.h"
 
-#include <bits/floatn.h>
+// #include <bits/floatn.h>
 #include <ctype.h>
 #include <inttypes.h>
 #include <stdio.h>
@@ -43,7 +43,7 @@ yabge_args[] = {
             }
         },
         .value_kind = YA_CLI_ARGUMENT_VALUE_KIND_FLAG,
-        .sets = YA_ARRAY_INIT_EMPTY(char*[], nullptr),
+        .sets = YA_ARRAY_INIT_EMPTY(char*[], NULL),
         .symbols = YA_CLI_ARGUMENT_SYMBOLS_YABGE
     },
     (struct ya_cli_argument_st){
@@ -55,7 +55,7 @@ yabge_args[] = {
             }
         },
         .value_kind = YA_CLI_ARGUMENT_VALUE_KIND_STRING,
-        .sets = YA_ARRAY_INIT(char*[], nullptr,
+        .sets = YA_ARRAY_INIT(char*[], NULL,
             (char*)YA_CLI_ARGUMENT_ID_LOG
         ),
         .symbols = YA_CLI_ARGUMENT_SYMBOLS_YABGE
@@ -789,25 +789,6 @@ ya_cli_parsed_arguments_from_strings_skip_unmatched(
         )) {
             continue;
         }
-
-
-
-        // YA_RESULT_ON_ERR_EXT(
-        //     ya_cli_parsed_arguments_from_string(
-        //         string,
-        //         i_arguments,
-        //         i_argument_count,
-        //         &parsed_arguments,
-        //         &parsed_argument_count
-        //     ),
-        //     result
-        // ) {
-        //     // if(YA_RESULT_GET_CODE(result) != YA_CLI_ERROR_CODE_VALUE_UNMATCHED_ARGUMENT) {
-        //     //     returns = result;
-        //     //     goto on_err;
-        //     // }
-        //     goto not_found_main;
-        // }
 
         for(size_t j = 0; j < parsed_argument_count && global_parsed_arguments_count < YA_CLI_ARGUMENT_PARSED_MAX_COUNT; j++) {
 

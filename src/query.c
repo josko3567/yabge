@@ -132,7 +132,7 @@ ya_query_state_load_i64(
 
     YA_LOG(
         YA_QUERY_LOG_NAMESPACE_TRACE,
-            "Loading i64 state of type_uid: %ld",
+            "Loading i64 state of type_uid: %lld",
                 (int64_t)i_state.type_uid);
 
     YA_DEBUG_ASSERT(o_i64 != nullptr)
@@ -162,7 +162,7 @@ ya_query_state_load_i64(
 
     YA_LOG(
         YA_QUERY_LOG_NAMESPACE_TRACE,
-            "Loaded i64 state with type_uid: %ld, value is `%ld`!",
+            "Loaded i64 state with type_uid: %lld, value is `%lld`!",
                 (int64_t)i_state.type_uid, value.i64);
 
     *o_i64 = value.i64;
@@ -171,7 +171,7 @@ ya_query_state_load_i64(
 on_err:
     YA_LOG(
         YA_QUERY_LOG_NAMESPACE_TRACE,
-            "Failed to load i64 state with type_uid: %ld!",
+            "Failed to load i64 state with type_uid: %lld!",
                 (int64_t)i_state.type_uid);
     return returns;
 }
@@ -189,7 +189,7 @@ ya_query_state_save_i64(
 
     YA_LOG(
         YA_QUERY_LOG_NAMESPACE_TRACE,
-            "Attempting to change i64 state of type_uid: `%ld` into new value `%ld`.",
+            "Attempting to change i64 state of type_uid: `%lld` into new value `%lld`.",
                 (int64_t)i_state.type_uid, i_i64);
 
     YA_RESULT_ON_ERR_EXT(
@@ -223,7 +223,7 @@ ya_query_state_save_i64(
 
    YA_LOG(
        YA_QUERY_LOG_NAMESPACE_TRACE,
-           "Successfully changed value of state with type_uid: `%ld` to `%ld`!",
+           "Successfully changed value of state with type_uid: `%lld` to `%lld`!",
                (int64_t)i_state.type_uid, desired.i64);
 
     return YA_OK;
@@ -231,7 +231,7 @@ ya_query_state_save_i64(
 on_err:
     YA_LOG(
         YA_QUERY_LOG_NAMESPACE_ERROR,
-            "Failed to changed value of state with type_uid: `%ld`.",
+            "Failed to changed value of state with type_uid: `%lld`.",
                 (int64_t)i_state.type_uid);
     return returns;
 }
@@ -248,7 +248,7 @@ ya_query_state_load_f64(
 
     YA_LOG(
         YA_QUERY_LOG_NAMESPACE_TRACE,
-            "Loading f64 state of type_uid: %ld",
+            "Loading f64 state of type_uid: %lld",
                 (int64_t)i_state.type_uid);
 
     YA_DEBUG_ASSERT(o_f64 != nullptr)
@@ -277,7 +277,7 @@ ya_query_state_load_f64(
 
     YA_LOG(
         YA_QUERY_LOG_NAMESPACE_TRACE,
-            "Loaded f64 state with type_uid: %ld, value is `%lf`!",
+            "Loaded f64 state with type_uid: %lld, value is `%lf`!",
                 (int64_t)i_state.type_uid, value.f64);
 
     *o_f64 = value.f64;
@@ -286,7 +286,7 @@ ya_query_state_load_f64(
 on_err:
     YA_LOG(
         YA_QUERY_LOG_NAMESPACE_TRACE,
-            "Failed to load f64 state with type_uid: %ld!",
+            "Failed to load f64 state with type_uid: %lld!",
                 (int64_t)i_state.type_uid);
     return returns;
 }
@@ -304,7 +304,7 @@ ya_query_state_save_f64(
 
     YA_LOG(
         YA_QUERY_LOG_NAMESPACE_TRACE,
-            "Attempting to change f64 state of type_uid: `%ld` into new value `%lf`.",
+            "Attempting to change f64 state of type_uid: `%lld` into new value `%lf`.",
                 (int64_t)i_state.type_uid, i_f64);
 
     YA_RESULT_ON_ERR_EXT(
@@ -338,7 +338,7 @@ ya_query_state_save_f64(
 
     YA_LOG(
         YA_QUERY_LOG_NAMESPACE_TRACE,
-            "Successfully changed value of state with type_uid: `%ld` to `%lf`!",
+            "Successfully changed value of state with type_uid: `%lld` to `%lf`!",
                 (int64_t)i_state.type_uid, desired.f64);
 
     return YA_OK;
@@ -347,7 +347,7 @@ on_err:
 
     YA_LOG(
         YA_QUERY_LOG_NAMESPACE_ERROR,
-            "Failed to changed value of state with type_uid: `%ld`.",
+            "Failed to changed value of state with type_uid: `%lld`.",
                 (int64_t)i_state.type_uid);
     return returns;
 }
